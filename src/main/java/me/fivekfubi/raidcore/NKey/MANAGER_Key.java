@@ -52,6 +52,18 @@ public class MANAGER_Key {
     public NamespacedKey storage_locked         = generate( "storage_locked"         );
     public NamespacedKey storage_view_name      = generate( "storage_view_name"      );
     public NamespacedKey storage_view_uuid      = generate( "storage_view_uuid"      );
+    public NamespacedKey storage_id             = generate( "storage_id"             );
+    public NamespacedKey storage_count          = generate( "storage_count"          );
+    public NamespacedKey storage_slots          = generate( "storage_slots"          );
+    public NamespacedKey storage_items          = generate( "storage_items"          );
+    public NamespacedKey storage_owner          = generate( "storage_owner"          );
+    public NamespacedKey storage_owner_uuid     = generate( "storage_owner_uuid"     );
+    public NamespacedKey storage_allowed        = generate( "storage_allowed"        );
+    public NamespacedKey storage_viewers        = generate( "storage_viewers"        );
+    public NamespacedKey storage_item           = generate( "storage_item"           );
+    public NamespacedKey storage_amount         = generate( "storage_amount"         );
+    public NamespacedKey input                  = generate( "input"                  );
+    public NamespacedKey gui_ref                = generate( "gui_ref"                );
 
     public NamespacedKey generate(){
         return generate(CORE, UUID.randomUUID().toString());

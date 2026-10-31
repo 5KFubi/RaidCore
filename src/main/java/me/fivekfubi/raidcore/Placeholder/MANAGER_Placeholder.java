@@ -353,6 +353,21 @@ public class MANAGER_Placeholder {
             return history.peek().gui_data.placeholder_name;
         });
 
+        register_placeholder("%storage-id%", (holder) -> String.valueOf(holder.get(NKEY.storage_id.getKey(), Object.class, "null")));
+        register_placeholder("%storage-uid%", (holder) -> String.valueOf(holder.get(NKEY.storage_uid.getKey(), Object.class, "null")));
+        register_placeholder("%storage-index%", (holder) -> String.valueOf(holder.get(NKEY.storage_index.getKey(), Object.class, "null")));
+        register_placeholder("%storage-count%", (holder) -> String.valueOf(holder.get(NKEY.storage_count.getKey(), Object.class, "null")));
+        register_placeholder("%storage-slots%", (holder) -> String.valueOf(holder.get(NKEY.storage_slots.getKey(), Object.class, "null")));
+        register_placeholder("%storage-items%", (holder) -> String.valueOf(holder.get(NKEY.storage_items.getKey(), Object.class, "null")));
+        register_placeholder("%storage-owner%", (holder) -> String.valueOf(holder.get(NKEY.storage_owner.getKey(), Object.class, "null")));
+        register_placeholder("%storage-owner-uuid%", (holder) -> String.valueOf(holder.get(NKEY.storage_owner_uuid.getKey(), Object.class, "null")));
+        register_placeholder("%storage-allowed%", (holder) -> String.valueOf(holder.get(NKEY.storage_allowed.getKey(), Object.class, "null")));
+        register_placeholder("%storage-viewers%", (holder) -> String.valueOf(holder.get(NKEY.storage_viewers.getKey(), Object.class, "null")));
+        register_placeholder("%storage-item%", (holder) -> String.valueOf(holder.get(NKEY.storage_item.getKey(), Object.class, "null")));
+        register_placeholder("%storage-amount%", (holder) -> String.valueOf(holder.get(NKEY.storage_amount.getKey(), Object.class, "null")));
+        register_placeholder("%input%", (holder) -> String.valueOf(holder.get(NKEY.input.getKey(), Object.class, "null")));
+        register_placeholder("%gui-ref%", (holder) -> String.valueOf(holder.get(NKEY.gui_ref.getKey(), Object.class, "null")));
+
         register_placeholder("%protection-fuel-price-money", (holder) -> {
             return "0";
         });

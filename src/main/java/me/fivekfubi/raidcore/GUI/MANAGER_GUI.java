@@ -143,7 +143,7 @@ public class MANAGER_GUI implements Listener {
                     int slot = data.slots.get(gui_index);
 
                     MANAGER_Storage.StorageOrderProvider order = m_storage.order_providers.get(uid);
-                    Integer mapped = order != null ? order.storage_index_at(uid, storage, placed) : placed;
+                    Integer mapped = order != null ? order.storage_index_at(uid, storage, placed) : Integer.valueOf(placed);
 
                     Boolean first_time = g_inventory.first_time.get(group_id);
                     boolean render = first_time == null || first_time;
@@ -165,14 +165,23 @@ public class MANAGER_GUI implements Listener {
                     Boolean forced = lock != null ? lock.is_locked(uid, storage, index) : null;
                     boolean usable = forced != null
                             ? !forced
-                            : (index < storage.slots || stored != null || index == 0 || storage.has_item(index - 1));
+                            : (index < storage.slots || stored != null);
 
                     if (!usable) {
                         GUI_Item locked_var = data.variations != null ? data.variations.get("locked-item") : null;
                         GUI_Item cached_locked = locked_var != null ? locked_var : data;
                         if (render) {
                             ItemStack placeholder = cached_locked.item;
-                            if (placeholder != null) inventory.setItem(slot, placeholder.clone());
+                            if (placeholder != null) {
+                                inventory.setItem(slot, update_item_meta(
+                                        placeholder,
+                                        cached_locked.model_data,
+                                        cached_locked.amount,
+                                        cached_locked.name,
+                                        cached_locked.lore,
+                                        item_holder
+                                ));
+                            }
                         }
                         g_inventory.cache_item(slot, group_id, page_id, cached_locked, item_holder);
                         g_inventory.present_item_types.put(slot, "storage");
