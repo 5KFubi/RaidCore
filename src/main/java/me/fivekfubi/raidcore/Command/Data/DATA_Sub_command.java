@@ -8,4 +8,5 @@ public class DATA_Sub_command {
     public String permission = null;
     public List<String> description = null;
     public Map<String, List<String>> messages = null;
+    public Map<String, DATA_Sub_command> sub_commands = null;
 }

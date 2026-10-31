@@ -73,22 +73,23 @@ public class MANAGER_Command {
         }
     }
 
-    public class SUB_COMMAND_Entry {
+    public class SUB_COMMAND_Entry extends COMMAND_Entry {
         public final COMMAND_Entry parent;
         public final String sub_command_name;
-        public COMMAND_Logic logic;
-        public TAB_Logic tab_logic;
 
         public SUB_COMMAND_Entry(COMMAND_Entry parent, String sub_command_name) {
+            super(parent.plugin, sub_command_name);
             this.parent = parent;
             this.sub_command_name = sub_command_name;
         }
 
+        @Override
         public SUB_COMMAND_Entry logic(COMMAND_Logic logic) {
             this.logic = logic;
             return this;
         }
 
+        @Override
         public SUB_COMMAND_Entry tab_logic(TAB_Logic tab_logic) {
             this.tab_logic = tab_logic;
             return this;
@@ -179,7 +180,25 @@ public class MANAGER_Command {
             send_missing_permission_message(sender, sub_command_data, holder_data);
             return true;
         }
-        if (sub_entry.logic != null) sub_entry.logic.run(sender, args, holder_data);
+
+        int depth = 0;
+        while (args_length > depth + 1){
+            String nested_name = args[depth + 1].toLowerCase();
+            SUB_COMMAND_Entry nested_entry = sub_entry.sub_commands.get(nested_name);
+            if (nested_entry == null) break;
+
+            DATA_Sub_command nested_data = sub_command_data != null && sub_command_data.sub_commands != null ? sub_command_data.sub_commands.get(nested_name) : null;
+            if (!has_permission(sender, nested_data)){
+                send_missing_permission_message(sender, nested_data, holder_data);
+                return true;
+            }
+            sub_entry = nested_entry;
+            sub_command_data = nested_data;
+            depth++;
+        }
+
+        String[] sub_args = Arrays.copyOfRange(args, depth, args_length);
+        if (sub_entry.logic != null) sub_entry.logic.run(sender, sub_args, holder_data);
         return true;
     }
 
@@ -267,8 +286,32 @@ public class MANAGER_Command {
 
         String sub_command_name = args[0].toLowerCase();
         SUB_COMMAND_Entry sub_entry = entry.sub_commands.get(sub_command_name);
+        DATA_Sub_command sub_command_data = command_data != null && sub_entry != null ? command_data.sub_commands.get(sub_command_name) : null;
+
+        int depth = 0;
+        while (sub_entry != null && args_length > depth + 2){
+            String nested_name = args[depth + 1].toLowerCase();
+            SUB_COMMAND_Entry nested_entry = sub_entry.sub_commands.get(nested_name);
+            if (nested_entry == null) break;
+
+            sub_command_data = sub_command_data != null && sub_command_data.sub_commands != null ? sub_command_data.sub_commands.get(nested_name) : null;
+            sub_entry = nested_entry;
+            depth++;
+        }
+
+        if (sub_entry != null && args_length == depth + 2 && !sub_entry.sub_commands.isEmpty()) {
+            for (SUB_COMMAND_Entry nested_entry : sub_entry.sub_commands.values()) {
+                DATA_Sub_command nested_data = sub_command_data != null && sub_command_data.sub_commands != null ? sub_command_data.sub_commands.get(nested_entry.sub_command_name) : null;
+                if (has_permission(player, nested_data)) {
+                    completions.add(nested_entry.sub_command_name);
+                }
+            }
+            return completions;
+        }
+
+        String[] sub_args = Arrays.copyOfRange(args, depth, args_length);
         if (sub_entry != null && sub_entry.tab_logic != null) {
-            List<String> result = sub_entry.tab_logic.run(player, args);
+            List<String> result = sub_entry.tab_logic.run(player, sub_args);
             if (result != null) completions.addAll(result);
         } else if (entry.tab_logic != null) {
             List<String> result = entry.tab_logic.run(player, args);
@@ -310,35 +353,39 @@ public class MANAGER_Command {
                         commandData.messages = messages_map;
                     }
 
-                    Map<String, DATA_Sub_command> sub_commands = new HashMap<>();
-                    ConfigurationSection sub_command_section = command_section.getConfigurationSection("sub-commands");
-                    if (sub_command_section != null){
-                        for (String sub_command_id : sub_command_section.getKeys(false)){
-                            String sub_permission = sub_command_section.getString(sub_command_id + ".permission");
-                            List<String> sub_description = sub_command_section.getStringList(sub_command_id + ".description");
-
-                            DATA_Sub_command sub_command_data = new DATA_Sub_command();
-                            sub_command_data.sub_command_id = sub_command_id;
-                            sub_command_data.permission = sub_permission;
-                            sub_command_data.description = sub_description;
-                            ConfigurationSection sub_messages_section = sub_command_section.getConfigurationSection(sub_command_id + ".messages");
-                            if (sub_messages_section != null){
-                                Map<String, List<String>> messages_map = new HashMap<>();
-                                for (String message_id : sub_messages_section.getKeys(false)){
-                                    messages_map.put(message_id, sub_messages_section.getStringList(message_id));
-                                }
-                                sub_command_data.messages = messages_map;
-                            }
-
-                            sub_commands.put(sub_command_id, sub_command_data);
-                        }
-                    }
-                    commandData.sub_commands = sub_commands;
+                    commandData.sub_commands = load_sub_commands(command_section.getConfigurationSection("sub-commands"));
 
                     commands.put(command_id, commandData);
                 }
             }
         }
+    }
+
+    private Map<String, DATA_Sub_command> load_sub_commands(ConfigurationSection sub_command_section){
+        Map<String, DATA_Sub_command> sub_commands = new HashMap<>();
+        if (sub_command_section == null) return sub_commands;
+
+        for (String sub_command_id : sub_command_section.getKeys(false)){
+            String sub_permission = sub_command_section.getString(sub_command_id + ".permission");
+            List<String> sub_description = sub_command_section.getStringList(sub_command_id + ".description");
+
+            DATA_Sub_command sub_command_data = new DATA_Sub_command();
+            sub_command_data.sub_command_id = sub_command_id;
+            sub_command_data.permission = sub_permission;
+            sub_command_data.description = sub_description;
+            ConfigurationSection sub_messages_section = sub_command_section.getConfigurationSection(sub_command_id + ".messages");
+            if (sub_messages_section != null){
+                Map<String, List<String>> messages_map = new HashMap<>();
+                for (String message_id : sub_messages_section.getKeys(false)){
+                    messages_map.put(message_id, sub_messages_section.getStringList(message_id));
+                }
+                sub_command_data.messages = messages_map;
+            }
+            sub_command_data.sub_commands = load_sub_commands(sub_command_section.getConfigurationSection(sub_command_id + ".sub-commands"));
+
+            sub_commands.put(sub_command_id, sub_command_data);
+        }
+        return sub_commands;
     }
 
     public void send_message(CommandSender commandSender, List<String> message, HOLDER holder_data){
