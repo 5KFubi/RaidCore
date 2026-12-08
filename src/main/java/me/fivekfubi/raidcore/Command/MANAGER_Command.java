@@ -8,8 +8,12 @@ import me.fivekfubi.raidcore.GUI.MANAGER_Storage;
 import me.fivekfubi.raidcore.Holder.HOLDER;
 import me.fivekfubi.raidcore.Input.Data.REQUEST_Input;
 import me.fivekfubi.raidcore.Item.Data.DATA_Item;
+import me.fivekfubi.raidcore.Music.Data.DATA_Music;
+import me.fivekfubi.raidcore.Music.MANAGER_Music;
 import me.fivekfubi.raidcore.Recipe.Data.DATA_Recipe;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -18,8 +22,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.File;
 import java.util.*;
 
+import static me.fivekfubi.raidcore.Music.MANAGER_Music.*;
 import static me.fivekfubi.raidcore.RaidCore.*;
 
 public class MANAGER_Command {
@@ -897,7 +903,7 @@ public class MANAGER_Command {
                                 storage.allowed_players = String.join(",", allowed);
                                 send_message(sender, messages.get("allow-success"), holder);
                             }else{
-                                boolean removed = allowed.removeIf(e -> e.equalsIgnoreCase(value_4) || (final_uuid != null && e.equalsIgnoreCase(final_uuid)));
+                                boolean removed = allowed.removeIf(e -> e.equalsIgnoreCase(value_4) || (e.equalsIgnoreCase(final_uuid)));
                                 if (!removed){
                                     send_message(sender, messages.get("disallow-missing"), holder);
                                     return;
@@ -1028,6 +1034,298 @@ public class MANAGER_Command {
                             completions.addAll(refs);
                         }
                         case 4 -> completions.addAll(refs);
+                    }
+                    return completions;
+                }).and()
+
+                .sub_command("dialogue").logic((sender, args, holder) -> {
+                    DATA_Command command_data = get_command_data("raidcore");
+                    DATA_Sub_command sub_command_data = command_data.sub_commands.get("dialogue");
+                    Map<String, List<String>> messages = sub_command_data.messages;
+
+                    String value_1 = args.length > 1 ? args[1].toLowerCase() : "";
+                    String value_2 = args.length > 2 ? args[2] : "";
+                    String value_3 = args.length > 3 ? args[3] : "";
+
+                    if (!value_1.equals("open") || value_2.isEmpty()){
+                        send_message(sender, messages.get("usage"), holder);
+                        return;
+                    }
+
+                    Player target;
+                    String ref;
+                    if (value_3.isEmpty() && value_2.contains(":")){
+                        target = sender instanceof Player p ? p : null;
+                        ref = value_2;
+                    }else{
+                        target = get_target(value_2);
+                        ref = value_3;
+                    }
+
+                    holder.set(NKEY.target.getKey(), target);
+                    holder.set(NKEY.target_name.getKey(), target != null ? target.getName() : value_2);
+                    holder.set(NKEY.gui_ref.getKey(), ref);
+                    if (target == null){
+                        send_message(sender, messages.get("target-not-found"), holder);
+                        return;
+                    }
+
+                    int split = ref.indexOf(':');
+                    if (split <= 0 || split == ref.length() - 1){
+                        send_message(sender, messages.get("usage"), holder);
+                        return;
+                    }
+                    String plugin_name = ref.substring(0, split);
+                    String path = ref.substring(split + 1);
+
+                    if (m_dialogue_loader.get_dialogue_data(plugin_name, path) == null){
+                        send_message(sender, messages.get("dialogue-not-found"), holder);
+                        return;
+                    }
+
+                    m_dialogue.open(plugin_name, target, path, new HOLDER());
+                    send_message(sender, messages.get("success"), holder);
+                }).tab_logic((player, args) -> {
+                    List<String> completions = new ArrayList<>();
+
+                    List<String> refs = new ArrayList<>();
+                    for (Map.Entry<String, Map<String, me.fivekfubi.raidcore.Dialogue.Data.DATA_Dialogue>> plugin_entry : m_dialogue_loader.dialogues.entrySet()) {
+                        for (String path : plugin_entry.getValue().keySet()) {
+                            refs.add(plugin_entry.getKey() + ":" + path);
+                        }
+                    }
+                    refs.sort(String.CASE_INSENSITIVE_ORDER);
+
+                    switch (args.length) {
+                        case 2 -> completions.add("open");
+                        case 3 -> {
+                            for (Player online_player : Bukkit.getServer().getOnlinePlayers()) {
+                                completions.add(online_player.getName());
+                            }
+                            completions.addAll(refs);
+                        }
+                        case 4 -> completions.addAll(refs);
+                    }
+                    return completions;
+                }).and()
+
+                .sub_command("music").logic((sender, args, holder) -> {
+                    DATA_Command command_data = get_command_data("raidcore");
+                    DATA_Sub_command sub_command_data = command_data.sub_commands.get("music");
+                    Map<String, List<String>> messages = sub_command_data.messages;
+
+                    String action = args.length > 1 ? args[1].toLowerCase() : "";
+                    String song = args.length > 2 ? args[2] : "";
+
+                    if (!MUSIC_ACTIONS.contains(action) || song.isEmpty()){
+                        send_message(sender, messages.get("usage"), holder);
+                        return;
+                    }
+                    holder.set(MANAGER_Music.KEY_ID, song);
+                    if (!action.equals(MUSIC_IMPORT) && m_music.get_music(song) == null){
+                        DATA_Music named = m_music.find_by_name(song);
+                        if (named != null) song = named.id;
+                    }
+
+                    switch (action) {
+                        case MUSIC_EXPORT -> {
+                            DATA_Music music = m_music.get_music(song);
+                            if (music == null) {
+                                send_message(sender, messages.get("song-not-found"), holder);
+                                return;
+                            }
+
+                            File file = new File(new File(CORE.getDataFolder(), MIDI_FOLDER), music.name.replaceAll("[^\\w.-]", "_") + ".mid");
+                            int[] result;
+                            try {
+                                result = m_music.export_midi(music, file);
+                            } catch (Exception e) {
+                                send_message(sender, messages.get("export-failed"), holder);
+                                return;
+                            }
+                            if (result[0] == 0) {
+                                send_message(sender, messages.get("export-empty"), holder);
+                                return;
+                            }
+
+                            holder.set(KEY_TRACKS, result[0]);
+                            holder.set(KEY_SKIPPED, result[1]);
+                            send_message(sender, messages.get("export-success"), holder);
+                            return;
+                        }
+                        case MUSIC_IMPORT -> {
+                            File file = m_music.find_midi(song);
+                            if (file == null) {
+                                send_message(sender, messages.get("import-not-found"), holder);
+                                return;
+                            }
+
+                            String id = file.getName().replaceFirst("(?i)\\.midi?$", "");
+                            holder.set(MANAGER_Music.KEY_ID, id);
+                            if (m_music.get_music(id) != null) {
+                                send_message(sender, messages.get("already-exists"), holder);
+                                return;
+                            }
+
+                            int delay = 0;
+                            if (args.length > 3) {
+                                try {
+                                    delay = Integer.parseInt(args[3]);
+                                } catch (NumberFormatException e) {
+                                    holder.set(NKEY.input.getKey(), args[3]);
+                                    send_message(sender, messages.get("invalid-number"), holder);
+                                    return;
+                                }
+                            }
+
+                            DATA_Music imported;
+                            try {
+                                imported = m_music.import_midi(file, id, delay);
+                            } catch (Exception e) {
+                                send_message(sender, messages.get("import-failed"), holder);
+                                return;
+                            }
+                            if (imported == null) {
+                                send_message(sender, messages.get("import-empty"), holder);
+                                return;
+                            }
+
+                            holder.set(KEY_TRACKS, imported.tracks.size());
+                            holder.set(KEY_STEPS, imported.steps);
+                            holder.set(KEY_DELAY, imported.delay);
+                            Bukkit.getScheduler().runTaskAsynchronously(CORE, () -> m_database.update_databases());
+                            send_message(sender, messages.get("import-success"), holder);
+                            return;
+                        }
+                        case MUSIC_CREATE -> {
+                            if (m_music.get_music(song) != null) {
+                                send_message(sender, messages.get("already-exists"), holder);
+                                return;
+                            }
+
+                            Player target = m_music.resolve_music_target(sender, args, 3, holder, messages);
+                            if (target == null) return;
+
+                            m_music.create_music(song);
+                            m_music.edit(target, song);
+                            Bukkit.getScheduler().runTaskAsynchronously(CORE, () -> m_database.update_databases());
+                            send_message(sender, messages.get("create-success"), holder);
+                            return;
+                        }
+                        case MUSIC_DELETE -> {
+                            if (song.equals(MANAGER_Music.DEMO_ID)) {
+                                send_message(sender, messages.get("cannot-delete-demo"), holder);
+                                return;
+                            }
+                            if (!m_music.delete_music(song)) {
+                                send_message(sender, messages.get("song-not-found"), holder);
+                                return;
+                            }
+                            send_message(sender, messages.get("delete-success"), holder);
+                            return;
+                        }
+                    }
+
+                    // play / playat
+                    boolean random = song.equalsIgnoreCase(MUSIC_RANDOM);
+                    DATA_Music music = random ? m_music.random_music() : m_music.get_music(song);
+                    if (music == null){
+                        send_message(sender, messages.get(random ? "no-songs" : "song-not-found"), holder);
+                        return;
+                    }
+                    holder.set(MANAGER_Music.KEY_ID, music.id);
+
+                    float volume = MANAGER_Music.DEFAULT_PLAY_VOLUME;
+                    int volume_index = action.equals(MUSIC_PLAY) ? 4 : 7;
+                    if (args.length > volume_index){
+                        Float parsed = m_music.parse_volume(args[volume_index]);
+                        if (parsed == null){
+                            holder.set(NKEY.input.getKey(), args[volume_index]);
+                            send_message(sender, messages.get("invalid-number"), holder);
+                            return;
+                        }
+                        volume = parsed;
+                    }
+                    holder.set(MANAGER_Music.KEY_VOLUME, volume);
+
+                    if (action.equals(MUSIC_PLAY)){
+                        Player target = m_music.resolve_music_target(sender, args, 3, holder, messages);
+                        if (target == null) return;
+
+                        m_music.play_song(music, target, null, volume);
+                        send_message(sender, messages.get("play-success"), holder);
+                        return;
+                    }
+
+                    // playat
+                    if (args.length < 7){
+                        send_message(sender, messages.get("usage"), holder);
+                        return;
+                    }
+
+                    holder.set(MANAGER_Music.KEY_WORLD, args[3]);
+                    World world = Bukkit.getWorld(args[3]);
+                    if (world == null){
+                        send_message(sender, messages.get("world-not-found"), holder);
+                        return;
+                    }
+
+                    double[] coordinates = new double[3];
+                    for (int i = 0; i < 3; i++){
+                        try {
+                            coordinates[i] = Double.parseDouble(args[4 + i]);
+                        } catch (NumberFormatException e){
+                            holder.set(NKEY.input.getKey(), args[4 + i]);
+                            send_message(sender, messages.get("invalid-number"), holder);
+                            return;
+                        }
+                    }
+
+                    Location location = new Location(world, coordinates[0], coordinates[1], coordinates[2]);
+                    holder.set(MANAGER_Music.KEY_LOCATION, String.format(Locale.US, "%s %.1f %.1f %.1f", world.getName(), coordinates[0], coordinates[1], coordinates[2]));
+
+                    m_music.play_song(music, null, location, volume);
+                    send_message(sender, messages.get("playat-success"), holder);
+                }).tab_logic((player, args) -> {
+                    List<String> completions = new ArrayList<>();
+                    String action = args.length > 2 ? args[1].toLowerCase() : "";
+
+                    switch (args.length) {
+                        case 2 -> completions.addAll(MUSIC_ACTIONS);
+                        case 3 -> {
+                            switch (action) {
+                                case MUSIC_PLAY, MUSIC_PLAY_AT -> {
+                                    completions.add(MUSIC_RANDOM);
+                                    for (DATA_Music music : m_music.get_sorted())
+                                        completions.add(m_music.music_label(music));
+                                }
+                                case MUSIC_IMPORT -> completions.addAll(m_music.list_midis());
+                                case MUSIC_DELETE, MUSIC_EXPORT -> {
+                                    for (DATA_Music music : m_music.get_sorted())
+                                        completions.add(m_music.music_label(music));
+                                }
+                            }
+                        }
+                        case 4 -> {
+                            if (action.equals(MUSIC_PLAY) || action.equals(MUSIC_CREATE)) {
+                                for (Player online_player : Bukkit.getServer().getOnlinePlayers()) completions.add(online_player.getName());
+                            } else if (action.equals(MUSIC_PLAY_AT)) {
+                                for (World world : Bukkit.getWorlds()) completions.add(world.getName());
+                            }
+                        }
+                        case 5 -> {
+                            if (action.equals(MUSIC_PLAY)) completions.add(String.valueOf(MANAGER_Music.DEFAULT_PLAY_VOLUME));
+                            else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockX()));
+                        }
+                        case 6 -> {
+                            if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockY()));
+                        }
+                        case 7 -> {
+                            if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockZ()));
+                        }
+                        case 8 -> {
+                            if (action.equals(MUSIC_PLAY_AT)) completions.add(String.valueOf(MANAGER_Music.DEFAULT_PLAY_VOLUME));
+                        }
                     }
                     return completions;
                 });

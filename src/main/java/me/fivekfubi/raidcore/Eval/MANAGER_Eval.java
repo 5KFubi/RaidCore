@@ -185,7 +185,24 @@ public class MANAGER_Eval {
                 };
             }
 
+            boolean right_is_placeholder = peek('%');
             Operand right = operand();
+
+            if (!right_is_placeholder && (op.equals("==") || op.equals("!="))) {
+                String literal = right.values(null).iterator().next();
+                if (literal.indexOf('*') != -1) {
+                    Predicate<String> matcher = glob(literal.toLowerCase(Locale.ROOT));
+                    boolean negate = op.equals("!=");
+
+                    return res -> {
+                        for (String value : left.values(res)) {
+                            if (value != null && matcher.test(value.toLowerCase(Locale.ROOT)) != negate) return true;
+                        }
+                        return false;
+                    };
+                }
+            }
+
             return res -> compare(left.values(res), op, right.values(res));
         }
 

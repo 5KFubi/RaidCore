@@ -5,6 +5,7 @@ import me.fivekfubi.raidcore.GUI.Data.*;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action_Condition;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action_State;
+import me.fivekfubi.raidcore.Music.Data.DATA_Music;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -208,10 +209,11 @@ public class MANAGER_GUI implements Listener {
                     item_holder.set(NKEY.storage_uid.getKey(), uid);
                     item_holder.set(NKEY.storage_index.getKey(), index);
                     return true;
-                }
+                },
+                true
         );
 
-        register_item_type("protection-members",
+        register_item_type("music-list",
                 (
                         player,
                         group_id,
@@ -225,93 +227,48 @@ public class MANAGER_GUI implements Listener {
                         global_holder,
                         item_holder
                 ) -> {
-                    // String protectionId = global_holder.get("protection_data") != null
-                    //         ? ((ProtectionData) globalHolder.get("protection_data")).get_id()
-                    //         : null;
+                    int gui_index = placed - data.start_index;
+                    if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+                    int slot = data.slots.get(gui_index);
 
-                    // List<DATA_Member> members = Records.member.getAllFromProtectionId(protectionId);
+                    List<DATA_Music> songs = m_music.get_sorted();
 
-                    // // Determine outsiders (online players not in members)
-                    // Collection<? extends Player> onlinePlayers = Bukkit.getOnlinePlayers();
-                    // List<Player> outsiders = new ArrayList<>();
-                    // List<String> memberUuids = new ArrayList<>();
-                    // for (DATA_Member memberData : members) {
-                    //     memberUuids.add(memberData.get_player_uuid());
-                    // }
-                    // for (Player onlinePlayer : onlinePlayers) {
-                    //     if (!memberUuids.contains(onlinePlayer.getUniqueId().toString())) {
-                    //         outsiders.add(onlinePlayer);
-                    //     }
-                    // }
+                    Boolean first_time = g_inventory.first_time.get(group_id);
+                    boolean render = first_time == null || first_time;
 
-                    // // If there are no more outsiders for this slot, fallback to default
-                    // if (placed >= outsiders.size()) {
-                    //     return false;
-                    // }
+                    if (placed >= songs.size()) {
+                        if (render) inventory.setItem(slot, null);
+                        item_holder.set("music-id", "");
+                        g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                        return true;
+                    }
 
-                    // Player outsider = outsiders.get(placed);
-                    // String outsiderName = outsider.getName();
-                    // String outsiderUuid = outsider.getUniqueId().toString();
-                    // DATA_Member outsiderMemberData = Records.member.getFromProtection(outsiderUuid, (ProtectionData) globalHolder.get("protection_data"));
+                    g_inventory.any_item_handled_this_page.put(group_id, true);
 
-                    // // Store metadata
-                    // item_holder.set(HKEY_TARGET_NAME, outsiderName);
-                    // item_holder.set(HKEY_TARGET_UUID, outsiderUuid);
-                    // item_holder.set(HKEY_TARGET_MEMBER_DATA, outsiderMemberData);
+                    DATA_Music music = songs.get(placed);
+                    item_holder.set("music-id", music.id);
+                    item_holder.set("music-name", music.name);
+                    item_holder.set("music-delay", music.delay);
+                    item_holder.set("music-steps", music.steps);
+                    item_holder.set("music-loop", music.loop);
+                    item_holder.set("music-tracks", music.tracks.size());
 
-                    // global_holder.set(HKEY_TARGET_NAME, outsiderName);
-                    // global_holder.set(HKEY_TARGET_UUID, outsiderUuid);
-                    // global_holder.set(HKEY_TARGET_MEMBER_DATA, outsiderMemberData);
+                    if (render) {
+                        inventory.setItem(slot, update_item_meta(
+                                data.item,
+                                data.model_data,
+                                data.amount,
+                                data.name,
+                                data.lore,
+                                item_holder
+                        ));
+                    }
 
-                    // // Get variation for rendering
-                    // Map<String, GUI_Item> variations = data.variations;
-                    // GUI_Item variation = variations.get("player-item");
-                    // if (variation == null) {
-                    //     return false;
-                    // }
-
-                    // ItemStack to_place = variation.item.clone();
-                    // ItemMeta meta = to_place.getItemMeta();
-                    // to_place = Records.utils.getHeadUUID(UUID.fromString(outsiderUuid), meta, null);
-
-                    // int variationModelData = variation.model_data;
-                    // int variationAmount = variation.amount;
-                    // if (variation.gradual_model_data) variationModelData += placed;
-                    // if (variation.gradual_amount) variationAmount += placed;
-
-                    // // Update item meta
-                    // to_place = Records.item.updateItemMeta(
-                    //         to_place,
-                    //         variationModelData,
-                    //         variationAmount,
-                    //         variation.name,
-                    //         variation.lore,
-                    //         global_holder
-                    // );
-
-                    // // Place item in GUI
-                    // int slot = data.slots.get(placed);
-                    // inventory.setItem(slot, to_place);
-                    // g_inventory.cache_item(slot, group_id, page_id, variation, item_holder);
-
-                    // return true; // tell GUI system we handled this item
-                    return false;
-                }
+                    g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                    return true;
+                },
+                true
         );
-        register_click_type("protection-members", (
-                player,
-                g_inventory,
-                global_holder,
-                container_data,
-                clicked_slot
-        ) -> {
-            // String file_path = (String) container_data.get(FILE_PATH);
-            // DATA_Member member = Records.member.getFromFile(file_path);
-            // if (member != null) {
-            //     item_holder.set(HKEY_TARGET_MEMBER_DATA, member);
-            // }
-
-        });
     }
 
     public void change_page(Player player, String group_id, String direction, boolean by_player){
@@ -634,7 +591,7 @@ public class MANAGER_GUI implements Listener {
 
                                         if (handled) {
                                             placed++;
-                                            if (!"storage".equals(item_type)) {
+                                            if (!is_self_reporting(item_type)) {
                                                 g_inventory.any_item_handled_this_page.put(group_id, true);
                                             }
                                             continue;
@@ -1109,9 +1066,19 @@ public class MANAGER_GUI implements Listener {
 
     public final Map<String, HANDLER_Gui> ITEM_TYPE_HANDLERS = new HashMap<>();
 
+    public final Set<String> SELF_REPORTING_ITEM_TYPES = new HashSet<>();
+
     public void register_item_type(String type, HANDLER_Gui handler) {
+        register_item_type(type, handler, false);
+    }
+    public void register_item_type(String type, HANDLER_Gui handler, boolean self_reporting) {
         String formatted = type.toLowerCase(Locale.ROOT);
         ITEM_TYPE_HANDLERS.put(formatted, handler);
+        if (self_reporting) SELF_REPORTING_ITEM_TYPES.add(formatted);
+        else SELF_REPORTING_ITEM_TYPES.remove(formatted);
+    }
+    public boolean is_self_reporting(String type) {
+        return SELF_REPORTING_ITEM_TYPES.contains(type.toLowerCase(Locale.ROOT));
     }
     public HANDLER_Gui get_item_type_handler(String type) {
         return ITEM_TYPE_HANDLERS.get(type.toLowerCase(Locale.ROOT));

@@ -63,7 +63,9 @@ public class MANAGER_Key {
     public NamespacedKey storage_item           = generate( "storage_item"           );
     public NamespacedKey storage_amount         = generate( "storage_amount"         );
     public NamespacedKey input                  = generate( "input"                  );
+    public NamespacedKey entry_name             = generate( "entry_name"             );
     public NamespacedKey gui_ref                = generate( "gui_ref"                );
+    public NamespacedKey message_plugin         = generate( "message_plugin"         );
 
     public NamespacedKey generate(){
         return generate(CORE, UUID.randomUUID().toString());
@@ -74,12 +76,6 @@ public class MANAGER_Key {
     public NamespacedKey generate(JavaPlugin plugin, String key){
         return new NamespacedKey(plugin, key.toLowerCase());
     }
-
-
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-
 
     public final String attribute_item_stackable            = "item.attributes.stackable";
     public final String attribute_item_durability           = "item.attributes.durability";

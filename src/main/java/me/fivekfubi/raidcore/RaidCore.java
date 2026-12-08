@@ -1,6 +1,5 @@
 package me.fivekfubi.raidcore;
 
-import me.fivekfubi.raidcore.Block.MANAGER_Block;
 import me.fivekfubi.raidcore.Command.MANAGER_Command;
 import me.fivekfubi.raidcore.Config.MANAGER_Config;
 import me.fivekfubi.raidcore.Cooldown.MANAGER_Cooldown;
@@ -21,9 +20,9 @@ import me.fivekfubi.raidcore.GUI.MANAGER_Storage;
 import me.fivekfubi.raidcore.Input.MANAGER_Input;
 import me.fivekfubi.raidcore.Item.MANAGER_Item;
 import me.fivekfubi.raidcore.Message.MANAGER_Message;
+import me.fivekfubi.raidcore.Music.MANAGER_Music;
 import me.fivekfubi.raidcore.NKey.MANAGER_Key;
 import me.fivekfubi.raidcore.Migration.MANAGER_Migration;
-import me.fivekfubi.raidcore.Pack.MANAGER_Pack;
 import me.fivekfubi.raidcore.Particle.MANAGER_Particle;
 import me.fivekfubi.raidcore.Placeholder.MANAGER_Placeholder;
 import me.fivekfubi.raidcore.Recipe.MANAGER_Recipe;
@@ -76,32 +75,25 @@ public final class RaidCore extends JavaPlugin {
     public static MANAGER_Dialogue m_dialogue = new MANAGER_Dialogue();
     public static MANAGER_Dialogue_loader m_dialogue_loader = new MANAGER_Dialogue_loader();
     public static MANAGER_Message m_message = new MANAGER_Message();
+    public static MANAGER_Music m_music = new MANAGER_Music();
     public static MANAGER_Input m_input = new MANAGER_Input();
     public static MANAGER_Team m_team = new MANAGER_Team();
     public static MANAGER_Web m_web = new MANAGER_Web();
     public static MANAGER_Particle m_particle = new MANAGER_Particle();
     public static MANAGER_Eval m_eval = new MANAGER_Eval();
     public static MANAGER_Recipe m_recipe = new MANAGER_Recipe();
-    public static MANAGER_Block m_block = new MANAGER_Block();
-    public static MANAGER_Pack m_pack = new MANAGER_Pack();
     public static MANAGER_Itemsadder m_itemsadder = null;
     //
     public final Map<String, JavaPlugin> registered_plugins = new HashMap<>();
     public final List<Listener> to_register = new ArrayList<>(List.of(
             m_event,
             m_recipe,
-            m_block,
-            m_pack,
             m_gui,
             m_dialogue,
             t_inventory,
             m_input,
             m_entity
     ));
-
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
 
     @Override
     public void onLoad(){
@@ -121,10 +113,6 @@ public final class RaidCore extends JavaPlugin {
             utils.console_message(true, "<dark_gray>[<red>ERROR<dark_gray>] <white>API registration failed for <red>" + plugin_name + "<white>, must be registered <gold>onLoad()<white>!");
         }
     }
-
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
 
     public boolean allow_register = true;
     @Override
@@ -194,10 +182,6 @@ public final class RaidCore extends JavaPlugin {
         m_database.update_databases();
     }
 
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-
     public boolean loaded = false;
     public void load(){
         //
@@ -220,14 +204,15 @@ public final class RaidCore extends JavaPlugin {
         m_gui_loader.load_local();
         m_storage.load();
         if (!loaded) m_gui.register_default();
+        if (!loaded) m_music.register_default();
+        if (!loaded) m_dialogue.register_default();
         m_dialogue_loader.load_all();
         if (!loaded) m_executable.register_default();
         m_message.load_messages(CORE_NAME);
         m_input.load();
+        m_music.load();
         m_particle.load();
         m_recipe.load();
-        m_block.load();
-        m_pack.load();
 
         loaded = true;
     }

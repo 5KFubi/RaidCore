@@ -1,0 +1,106 @@
+
+# GUI slot numbers and sizes
+#
+#   0   1   2   3   4   5   6   7   8   |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 1 - [MIN]
+#   9   10  11  12  13  14  15  16  17  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 2
+#   18  19  20  21  22  23  24  25  26  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 3
+#   27  28  29  30  31  32  33  34  35  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 4
+#   36  37  38  39  40  41  42  43  44  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 5
+#   45  46  47  48  49  50  51  52  53  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 6 - [MAX]
+#
+
+gui:
+  title: "<dark_gray>Songs" # GUI title
+  placeholder-name: "<dark_gray>[<gray>Songs<dark_gray>]" # Display name for the `%previous-gui-name%` placeholder
+  size: 6 # How many rows the GUI should have
+  refresh-rate: 1 # Refresh the GUI every X ticks
+  inactivity-timer: 2400 # Ticks | Amount it takes to close the inventory due to inactivity | Set to 0 to disable
+  inactivity-message:
+    - "<dark_gray>GUI closed due to inactivity."
+  open-sound: "block.chest.open 1.0 1.0" # <SOUND> <VOLUME> <PITCH> | Sound to play when the GUI is opened | Opening other GUIs will not play this sound
+  close-sound: "block.chest.close 1.0 1.0" # <SOUND> <VOLUME> <PITCH> | Sound to play when the GUI is closed | Switching to other GUIs will not play this sound
+  switch-sound: "block.chest.open 1.0 0.5" # <SOUND> <VOLUME> <PITCH> | Sound to play when switching to another GUI
+
+empty-slots:
+  material: "BLACK_STAINED_GLASS_PANE" # Empty slots in the GUI will be filled with this item
+  model-data: 0 # Item's custom model data
+  name: "" # Display name
+
+
+groups:
+  music-list:
+    settings:
+      repeat-last-page: auto
+    item-type: "music-list"
+    slots: [ "0-44" ]
+    amount: 1
+    material: "NOTE_BLOCK"
+    name: "<yellow>%music-name%"
+    lore:
+      - "<gray>Delay: <white>%music-delay% ticks"
+      - "<gray>Steps: <white>%music-steps%"
+      - "<gray>Tracks: <white>%music-tracks%"
+      - "<gray>Loop: <white>%music-loop%"
+      - ""
+      - "<green>Left click <gray>to play"
+      - "<gold>Right click <gray>to edit"
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] music-play %music-id%"
+      RIGHT_CLICK:
+        - "[SPECIAL] gui-close"
+        - "[SPECIAL --d 1] music-edit %music-id%"
+
+  page-change:
+    1:
+      previous:
+        item-type: "NONE"
+        slots: [ "45" ]
+        amount: 1
+        model-data: 499
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "FEATHER"
+        name: "<white>Left"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] change-page music-list backward"
+          RIGHT_CLICK:
+            - "[SPECIAL] change-page music-list backward"
+          DROP:
+            - "[SPECIAL] change-page music-list 1"
+      next:
+        item-type: "NONE"
+        slots: [ "53" ]
+        amount: 1
+        model-data: 499
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "FEATHER"
+        name: "<white>Right"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] change-page music-list forward"
+          RIGHT_CLICK:
+            - "[SPECIAL] change-page music-list forward"
+          DROP:
+            - "[SPECIAL] change-page music-list 1"
+
+  close:
+    item-type: "NONE"
+    slots: [ "49" ]
+    amount: 1
+    model-data: 499
+    flags:
+      - "HIDE_ATTRIBUTES"
+    material: "BARRIER"
+    name: "<red>Close"
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] gui-close"

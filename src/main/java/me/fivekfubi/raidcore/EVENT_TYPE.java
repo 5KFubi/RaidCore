@@ -185,5 +185,9 @@ public class EVENT_TYPE {
     public static final String SNEAK_END_GATEWAY_LEAVE         = "SNEAK_END_GATEWAY_LEAVE";
     public static final String SPRINT_END_GATEWAY_LEAVE        = "SPRINT_END_GATEWAY_LEAVE";
 
+    public static final String DIALOG_OPEN                     = "DIALOG_OPEN";
+    public static final String DIALOG_CLICK                    = "DIALOG_CLICK";
+    public static final String DIALOG_CLOSE                    = "DIALOG_CLOSE";
+
     public static final String UNKNOWN                         = "UNKNOWN";
 }

@@ -7,7 +7,7 @@ description: RaidCore - Anything and everything
 website: www.raidhub.net
 
 loadbefore: [DungeonRaiders]
-softdepend: [Vault, ItemsAdder, WorldGuard]
+softdepend: [Vault, ItemsAdder, WorldGuard, PlaceholderAPI]
 #depends: [Vault]
 #softdepend: [PlaceholderAPI, WorldGuard, WorldEdit, CMI, Dynmap, ItemsAdder]
 

@@ -21,23 +21,29 @@ public class MANAGER_Config {
     public Map<String, Map<List<String>, DATA_Config>> get_configs() { return configs; }
     public DATA_Config get_config_data(String plugin_name, List<String> path) { return configs.getOrDefault(plugin_name, new HashMap<>()).get(path); }
 
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-
     public Map<String, List<Map<List<String>, Boolean>>> file_paths = new HashMap<>(Map.of(CORE_NAME, List.of(
             Map.of(List.of("config.yml"), true),
             Map.of(List.of("commands.yml"), true),
             Map.of(List.of("placeholders.yml"), true),
             Map.of(List.of("particles.yml"), true),
+            Map.of(List.of("music.yml"), true),
+            Map.of(List.of("Database","music.db"), true),
+
             Map.of(List.of("Items", "showcase-item.yml"), false),
             Map.of(List.of("Blocks", "showcase-block.yml"), false),
             Map.of(List.of("Pack", "gems","ruby.png"), false),
 
             Map.of(List.of("GUIs", "showcase-gui.yml"), false),
+            Map.of(List.of("GUIs", "showcase-storage.yml"), false),
+            Map.of(List.of("GUIs", "music-list.yml"), false),
+            Map.of(List.of("Dialogues", "music-editor.yml"), false),
+            Map.of(List.of("Dialogues", "music-piano-roll.yml"), false),
+            Map.of(List.of("Dialogues", "music-sound-picker.yml"), false),
             Map.of(List.of("Dialogues", "showcase-dialogue.yml"), false),
+            Map.of(List.of("Dialogues", "showcase-dynamic.yml"), false),
             Map.of(List.of("Dialogues", "input-text.yml"), false),
-            Map.of(List.of("Recipes", "test-recipe.yml"), false)
+            Map.of(List.of("Recipes", "test-recipe.yml"), false),
+            Map.of(List.of("Music", "midi-files-go-here.txt"), false)
     )));
 
     public void register_configs(String plugin_name, List<Map<List<String>, Boolean>> file_paths){
@@ -111,11 +117,6 @@ public class MANAGER_Config {
             load_user_configs(plugin, default_paths);
         }
     }
-
-
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
 
     public Map<String, List<DATA_Config>> get_all() {
         Map<String, List<DATA_Config>> root_configs = new HashMap<>();
@@ -243,10 +244,6 @@ public class MANAGER_Config {
 
         return root_configs;
     }
-
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
 
     public void create_config(JavaPlugin plugin, List<String> path, boolean always) {
         if (path == null || path.isEmpty()) {

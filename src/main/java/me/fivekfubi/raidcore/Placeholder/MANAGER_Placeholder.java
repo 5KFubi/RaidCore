@@ -8,12 +8,14 @@ import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 import java.util.*;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -21,7 +23,7 @@ import static me.fivekfubi.raidcore.RaidCore.*;
 
 public class MANAGER_Placeholder {
 
-    public final Pattern PLACEHOLDER_PATTERN = Pattern.compile("%([a-zA-Z0-9_-]+)(?: (\\d+))?%");
+    public final Pattern PLACEHOLDER_PATTERN = Pattern.compile("%([a-zA-Z0-9_.-]+)(?: (\\d+))?%");
 
     public String adventure_color_format = "adventure";
     public String format_time_weeks = "";
@@ -30,15 +32,18 @@ public class MANAGER_Placeholder {
     public String format_time_minutes = "";
     public String format_time_seconds = "";
     public String format_time_milliseconds = "";
+    public String format_time_separator = ",";
+    public String format_time_number = "%02d";
+    public int format_time_max_units = 3;
+    public boolean format_time_hide_zero = false;
 
     public String format_money_prefix = "";
     public String format_money_suffix = "";
+    public String format_money_number = "%.1f";
+    public final Map<Double, String> format_money_abbreviations = new TreeMap<>(Collections.reverseOrder());
 
-    public String format_list_prefix = "";
-    public String format_list_suffix = "";
-
-    public String format_map_prefix = "";
-    public String format_map_suffix = "";
+    public DATA_Format list_format = new DATA_Format();
+    public DATA_Format map_format = new DATA_Format();
 
     public String plugin_current_version = "0";
     public String plugin_latest_version = "0";
@@ -47,6 +52,7 @@ public class MANAGER_Placeholder {
 
     public void load(){
         replacement_data_cache.clear();
+        format_data_cache.clear();
         DATA_Config config_data = m_config.get_config_data(CORE_NAME, List.of("placeholders.yml"));
         FileConfiguration config = config_data.config;
 
@@ -64,29 +70,40 @@ public class MANAGER_Placeholder {
         format_time_minutes = config.getString(path + ".minutes");
         format_time_seconds = config.getString(path + ".seconds");
         format_time_milliseconds = config.getString(path + ".milliseconds");
+        format_time_separator = config.getString(path + ".separator", ",");
+        format_time_number = "%0" + Math.max(1, config.getInt(path + ".padding", 2)) + "d";
+        format_time_max_units = Math.max(1, config.getInt(path + ".max-units", 3));
+        format_time_hide_zero = config.getBoolean(path + ".hide-zero", false);
 
         path = "format.money";
         format_money_prefix = config.getString(path + ".prefix");
         format_money_suffix = config.getString(path + ".suffix");
+        format_money_number = "%." + Math.max(0, config.getInt(path + ".decimals", 1)) + "f";
 
-        path = "format.list";
-        format_list_prefix = config.getString(path + ".prefix");
-        format_list_suffix = config.getString(path + ".suffix");
+        format_money_abbreviations.clear();
+        ConfigurationSection abbreviations_section = config.getConfigurationSection(path + ".abbreviations");
+        if (abbreviations_section != null){
+            for (String abbreviation : abbreviations_section.getKeys(false)){
+                double amount = abbreviations_section.getDouble(abbreviation);
+                if (amount > 0) format_money_abbreviations.put(amount, abbreviation);
+            }
+        }
 
-        path = "format.map";
-        format_map_prefix = config.getString(path + ".prefix");
-        format_map_suffix = config.getString(path + ".suffix");
+        list_format = load_format(config.getConfigurationSection("format.list"));
+        map_format = load_format(config.getConfigurationSection("format.map"));
+        if (map_format.line == null) map_format.line = "%key%";
 
         path = "placeholders";
         ConfigurationSection section = config.getConfigurationSection(path);
         if (section != null){
             for (String p : section.getKeys(false)){
-                Map<String, DATA_Replacement> replacements = new HashMap<>();
+                Map<String, DATA_Replacement> replacements = new LinkedHashMap<>();
 
                 ConfigurationSection replacements_section = section.getConfigurationSection(p + ".replacements");
                 if (replacements_section != null){
                     for (String replacement : replacements_section.getKeys(false)){
                         DATA_Replacement replacement_data = new DATA_Replacement();
+                        replacement_data.condition = replacements_section.getString(replacement + ".condition");
                         replacement_data.text = replacements_section.getString(replacement + ".text");
                         replacement_data.remove_whole_line = replacements_section.getBoolean(replacement + ".remove-whole-line");
                         replacement_data.remove_empty_line = replacements_section.getBoolean(replacement + ".remove-empty-line");
@@ -94,34 +111,44 @@ public class MANAGER_Placeholder {
                     }
                 }
                 replacement_data_cache.put("%" + p + "%", replacements);
+
+                ConfigurationSection format_section = section.getConfigurationSection(p + ".format");
+                if (format_section != null){
+                    format_data_cache.put("%" + p + "%", load_format(format_section));
+                }
             }
         }
 
         register_default();
+
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            new HOOK_Papi().register();
+        }
+    }
+
+    private DATA_Format load_format(ConfigurationSection section) {
+        DATA_Format format = new DATA_Format();
+        if (section == null) return format;
+
+        format.line = section.getString("line");
+        format.empty = section.getString("empty");
+        if (format.empty != null && format.empty.isEmpty()) format.empty = null;
+        format.max_lines = section.getInt("max-lines", 0);
+        return format;
     }
 
     public final Map<String, Map<String, DATA_Replacement>> replacement_data_cache = new HashMap<>();
-    //
+    public final Map<String, DATA_Format> format_data_cache = new HashMap<>();
+    public final String fallback_replacement_key = "%default-null-replacement%";
+
     public String getOrDefault(Object o){
         if (o == null) return null;
 
-        if (o instanceof List<?> list) {
-            return list.stream()
-                    .map(s -> format_list_prefix + s + format_list_suffix)
-                    .collect(Collectors.joining("\n"));
+        if (o instanceof List<?>) {
+            return join_lines(format_lines(null, o, list_format, null));
         }
-        if (o instanceof Map<?, ?> map) {
-            StringBuilder result = new StringBuilder();
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                String key = (String) entry.getKey();
-                String value = String.valueOf(entry.getValue());
-
-                String line = format_map_prefix + key + format_map_suffix;
-                line = line.replace("%map-value-amount%", value);
-
-                result.append(line).append("\n");
-            }
-            return result.toString().trim();
+        if (o instanceof Map<?, ?>) {
+            return join_lines(format_lines(null, o, map_format, null));
         }
         return o.toString();
     }
@@ -150,25 +177,21 @@ public class MANAGER_Placeholder {
         return format_money((double) money);
     }
     public String format_money(Double money) {
-        String result;
-        if (money == null){
-            result = "0";
-        }else if (money >= 1e9) {
-            result = String.format("%.1fB", money / 1e9);
-        } else if (money >= 1e6) {
-            result = String.format("%.1fM", money / 1e6);
-        } else if (money >= 1e3) {
-            result = String.format("%.1fK", money / 1e3);
-        } else {
-            result = String.format("%.0f", money);
+        double amount = money != null ? money : 0;
+
+        for (Map.Entry<Double, String> entry : format_money_abbreviations.entrySet()) {
+            if (amount >= entry.getKey()) {
+                String result = String.format(format_money_number, amount / entry.getKey()) + entry.getValue();
+                return format_money_prefix + result + format_money_suffix;
+            }
         }
 
-        return format_money_prefix + result + format_money_suffix;
+        return format_money_prefix + String.format("%.0f", amount) + format_money_suffix;
     }
 
     public String format_time(long milliseconds, boolean in_ticks, boolean show_milliseconds) {
         if (milliseconds == 0){
-            return "00" + format_time_seconds;
+            return String.format(format_time_number, 0) + format_time_seconds;
         }
         if (in_ticks){
             milliseconds *= 50;
@@ -178,28 +201,32 @@ public class MANAGER_Placeholder {
         }
 
         long seconds = milliseconds / 1000;
-        long weeks = seconds / 604800; // 60 sec * 60 min * 24 hrs * 7 days = 604800 seconds
-        long days = (seconds % 604800) / 86400; // 60 sec * 60 min * 24 hrs = 86400 seconds
-        long hours = (seconds % 86400) / 3600; // 60 sec * 60 min = 3600 seconds
-        long minutes = (seconds % 3600) / 60;
-        seconds %= 60;
+        long[] values = {
+                seconds / 604800,
+                (seconds % 604800) / 86400,
+                (seconds % 86400) / 3600,
+                (seconds % 3600) / 60,
+                seconds % 60
+        };
+        String[] names = {
+                format_time_weeks,
+                format_time_days,
+                format_time_hours,
+                format_time_minutes,
+                format_time_seconds
+        };
 
-        if (weeks > 0) {
-            return String.format("%02d%s,%02d%s,%02d%s",
-                    weeks, format_time_weeks, days, format_time_days, hours, format_time_hours);
-        } else if (days > 0) {
-            return String.format("%02d%s,%02d%s,%02d%s",
-                    days, format_time_days, hours, format_time_hours, minutes, format_time_minutes);
-        } else if (hours > 0) {
-            return String.format("%02d%s,%02d%s,%02d%s",
-                    hours, format_time_hours, minutes, format_time_minutes, seconds, format_time_seconds);
-        } else if (minutes > 0) {
-            return String.format("%02d%s,%02d%s",
-                    minutes, format_time_minutes, seconds, format_time_seconds);
-        } else {
-            return String.format("%02d%s",
-                    seconds, format_time_seconds);
+        int first = 0;
+        while (first < values.length - 1 && values[first] == 0) first++;
+        int end = (int) Math.min(values.length, (long) first + format_time_max_units);
+
+        StringBuilder result = new StringBuilder();
+        for (int i = first; i < end; i++) {
+            if (format_time_hide_zero && i != first && values[i] == 0) continue;
+            if (!result.isEmpty()) result.append(format_time_separator);
+            result.append(String.format(format_time_number, values[i])).append(names[i]);
         }
+        return result.toString();
     }
 
     public interface HANDLER_Placeholder {
@@ -224,7 +251,59 @@ public class MANAGER_Placeholder {
         return HOLDER_BOUND_PLACEHOLDERS.contains("%" + name.toLowerCase(Locale.ROOT) + "%");
     }
     public HANDLER_Placeholder get_placeholder_handler(String type) {
-        return PLACEHOLDER_HANDLERS.get(type.toLowerCase(Locale.ROOT));
+        return apply_hooks(type, PLACEHOLDER_HANDLERS.get(type.toLowerCase(Locale.ROOT)));
+    }
+
+    public interface HANDLER_Placeholder_Hook {
+        Object handle(HOLDER holder, Object result);
+    }
+    public final Map<String, List<HANDLER_Placeholder_Hook>> PLACEHOLDER_HOOKS = new HashMap<>();
+
+    public void hook_placeholder(String type, HANDLER_Placeholder_Hook hook) {
+        PLACEHOLDER_HOOKS.computeIfAbsent(type.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(hook);
+    }
+
+    private HANDLER_Placeholder apply_hooks(String placeholder, HANDLER_Placeholder handler) {
+        if (handler == null || PLACEHOLDER_HOOKS.isEmpty()) return handler;
+
+        List<HANDLER_Placeholder_Hook> hooks = PLACEHOLDER_HOOKS.get(placeholder.toLowerCase(Locale.ROOT));
+        if (hooks == null) return handler;
+
+        return holder -> {
+            Object result = handler.handle(holder);
+            for (HANDLER_Placeholder_Hook hook : hooks) {
+                result = hook.handle(holder, result);
+            }
+            return result;
+        };
+    }
+
+    public interface HANDLER_Placeholder_Prefix {
+        Object handle(String key, HOLDER holder);
+    }
+    public final Map<String, HANDLER_Placeholder_Prefix> PREFIX_HANDLERS = new LinkedHashMap<>();
+
+    public void register_prefix_placeholder(String prefix, HANDLER_Placeholder_Prefix handler) {
+        PREFIX_HANDLERS.put(prefix.toLowerCase(Locale.ROOT), handler);
+    }
+
+    public HANDLER_Placeholder find_handler(String placeholder) {
+        HANDLER_Placeholder exact = PLACEHOLDER_HANDLERS.get(placeholder);
+        if (exact != null) return apply_hooks(placeholder, exact);
+        if (placeholder.length() < 3) return null;
+
+        String name = placeholder.substring(1, placeholder.length() - 1);
+        String name_lower = name.toLowerCase(Locale.ROOT);
+
+        for (Map.Entry<String, HANDLER_Placeholder_Prefix> entry : PREFIX_HANDLERS.entrySet()) {
+            String prefix = entry.getKey();
+            if (name_lower.startsWith(prefix) && name.length() > prefix.length()) {
+                String key = name.substring(prefix.length());
+                HANDLER_Placeholder_Prefix prefix_handler = entry.getValue();
+                return apply_hooks(placeholder, holder -> prefix_handler.handle(key, holder));
+            }
+        }
+        return null;
     }
 
     public void register_default() {
@@ -353,6 +432,24 @@ public class MANAGER_Placeholder {
             return history.peek().gui_data.placeholder_name;
         });
 
+        //hook_placeholder("%previous-gui-name%", (holder, result) -> {
+        //    return result + " addition to the original result";
+        //});
+
+        register_placeholder("%previous-dialogue-name%", (holder) -> {
+            Player player = holder.get(NKEY.player.getKey(), Player.class, null);
+            if (player == null) return "null";
+
+            Deque<me.fivekfubi.raidcore.Dialogue.MANAGER_Dialogue.Dialogue_Entry> history = m_dialogue.dialogue_history.get(player.getUniqueId());
+            if (history == null || history.isEmpty()) return "null";
+
+            me.fivekfubi.raidcore.Dialogue.MANAGER_Dialogue.Dialogue_Entry previous = history.peek();
+            me.fivekfubi.raidcore.Dialogue.Data.DATA_Dialogue previous_data = m_dialogue_loader.get_dialogue_data(previous.plugin_name(), previous.path_string());
+            if (previous_data == null || previous_data.placeholder_name == null) return "null";
+
+            return previous_data.placeholder_name;
+        });
+
         register_placeholder("%storage-id%", (holder) -> String.valueOf(holder.get(NKEY.storage_id.getKey(), Object.class, "null")));
         register_placeholder("%storage-uid%", (holder) -> String.valueOf(holder.get(NKEY.storage_uid.getKey(), Object.class, "null")));
         register_placeholder("%storage-index%", (holder) -> String.valueOf(holder.get(NKEY.storage_index.getKey(), Object.class, "null")));
@@ -366,6 +463,9 @@ public class MANAGER_Placeholder {
         register_placeholder("%storage-item%", (holder) -> String.valueOf(holder.get(NKEY.storage_item.getKey(), Object.class, "null")));
         register_placeholder("%storage-amount%", (holder) -> String.valueOf(holder.get(NKEY.storage_amount.getKey(), Object.class, "null")));
         register_placeholder("%input%", (holder) -> String.valueOf(holder.get(NKEY.input.getKey(), Object.class, "null")));
+        register_prefix_placeholder("input-", (key, holder) -> holder.get("input-" + key, Object.class, null));
+        register_prefix_placeholder("music-", (key, holder) -> holder.get("music-" + key, Object.class, null));
+        register_placeholder("%entry-name%", (holder) -> String.valueOf(holder.get(NKEY.entry_name.getKey(), Object.class, "null")));
         register_placeholder("%gui-ref%", (holder) -> String.valueOf(holder.get(NKEY.gui_ref.getKey(), Object.class, "null")));
 
         register_placeholder("%protection-fuel-price-money", (holder) -> {
@@ -381,11 +481,22 @@ public class MANAGER_Placeholder {
         });
     }
 
+    public void register_message_placeholders(String plugin_name, String path) {
+        String sub_path = path.substring("messages.".length());
 
-    //
-    //
-    //
-    //
+        register_placeholder("%messages-" + plugin_name.toLowerCase(Locale.ROOT) + "-" + sub_path + "%", (holder) -> {
+            List<String> message = m_message.get_message(plugin_name, path);
+            return message != null ? replace_placeholders_string(message, holder) : null;
+        });
+
+        register_placeholder("%messages-" + sub_path + "%", (holder) -> {
+            String holder_plugin = holder.get(NKEY.message_plugin.getKey(), String.class, CORE_NAME);
+            List<String> message = m_message.get_message(holder_plugin, path);
+            if (message == null) message = m_message.get_message(CORE_NAME, path);
+            return message != null ? replace_placeholders_string(message, holder) : null;
+        });
+    }
+
     public static final Map<Character, String> LEGACY_TO_NAME = Map.ofEntries(
             Map.entry('0', "black"),
             Map.entry('1', "dark_blue"),
@@ -474,181 +585,213 @@ public class MANAGER_Placeholder {
             }
         }
     }
-    //
-    //
-    //
-    //
+
+    // text == null means "remove the whole line", lines != null means the value is a list
+    public record DATA_Resolved(String text, boolean remove_empty, List<DATA_Resolved> lines) {}
+
     public String replace_placeholders_string(String text, HOLDER holder_data) {
         if (text == null) return null;
         if (text.indexOf('%') == -1) return text;
 
-        java.util.regex.Matcher matcher = PLACEHOLDER_PATTERN.matcher(text);
-        if (!matcher.find()) return text;
+        Map<String, DATA_Resolved> resolved = new HashMap<>();
+        List<String> output = new ArrayList<>(1);
 
-        Map<String, Object> resolved = new HashMap<>();
-        StringBuilder result = new StringBuilder(text.length() + 32);
-        int last_end = 0;
-
-        do {
-            String placeholder = "%" + matcher.group(1) + "%";
-            Object value = resolved.get(placeholder);
-            if (value == null) {
-                HANDLER_Placeholder handler = PLACEHOLDER_HANDLERS.get(placeholder);
-                value = handler != null ? handler.handle(holder_data) : null;
-                if (value == null) value = "null";
-                resolved.put(placeholder, value);
-            }
-
-            String replacement;
-            if (value instanceof List<?> list) {
-                replacement = list.stream().map(Object::toString).collect(Collectors.joining("\n"));
-            } else {
-                replacement = value.toString();
-            }
-            if (replacement.isEmpty()) replacement = "null";
-
-            result.append(text, last_end, matcher.start());
-            result.append(replacement);
-            last_end = matcher.end();
-        } while (matcher.find());
-
-        result.append(text, last_end, text.length());
-        return result.toString();
+        for (String line : text.split("\n", -1)) {
+            render_line(line, resolved, holder_data, false, output);
+        }
+        return String.join("\n", output);
     }
 
     public List<String> replace_placeholders_list_string(List<String> text, HOLDER holder_data) {
         if (text == null) return null;
 
-        Map<String, Object> resolved = new HashMap<>();
         boolean any_found = false;
-
         for (String line : text) {
-            if (line.indexOf('%') == -1) continue;
-            java.util.regex.Matcher matcher = PLACEHOLDER_PATTERN.matcher(line);
-            while (matcher.find()) {
-                String placeholder = "%" + matcher.group(1) + "%";
-                if (resolved.containsKey(placeholder)) continue;
-                HANDLER_Placeholder handler = PLACEHOLDER_HANDLERS.get(placeholder);
-                Object value = handler != null ? handler.handle(holder_data) : null;
-                if (value == null) value = "null";
-                resolved.put(placeholder, value);
+            if (line.indexOf('%') != -1) {
                 any_found = true;
+                break;
             }
         }
-
         if (!any_found) return text;
 
+        Map<String, DATA_Resolved> resolved = new HashMap<>();
         List<String> output = new ArrayList<>(text.size());
 
         for (String line : text) {
-            if (line.indexOf('%') == -1) {
-                output.add(line);
-                continue;
-            }
-
-            java.util.regex.Matcher probe = PLACEHOLDER_PATTERN.matcher(line);
-            String expand_key = null;
-            List<String> expand_values = null;
-            while (probe.find()) {
-                String key = "%" + probe.group(1) + "%";
-                Object value = resolved.get(key);
-                if (value instanceof List<?> list) {
-                    expand_key = key;
-                    expand_values = list.stream().map(Object::toString).toList();
-                    break;
-                }
-            }
-
-            if (expand_key != null) {
-                Map<String, DATA_Replacement> replacements = replacement_data_cache.get(expand_key);
-                for (String element : expand_values) {
-                    String actual = element;
-                    boolean skip_element = false;
-                    boolean remove_if_empty = false;
-
-                    if (replacements != null) {
-                        DATA_Replacement rd = replacements.containsKey(actual)
-                                ? replacements.get(actual)
-                                : replacements.get("default-null-replacement");
-                        if (rd != null) {
-                            if (rd.remove_whole_line) { skip_element = true; }
-                            else {
-                                if (rd.remove_empty_line) remove_if_empty = true;
-                                actual = rd.text;
-                            }
-                        }
-                    }
-                    if (skip_element) continue;
-
-                    String expanded = replace_resolved_single_pass(line, resolved, expand_key, actual);
-
-                    if (remove_if_empty && (expanded.isEmpty() || expanded.equals("null"))) continue;
-                    output.add(expanded);
-                }
-                continue;
-            }
-
-            String result_line = replace_resolved_single_pass(line, resolved, null, null);
-            if (result_line == null) continue; // whole-line removal triggered
-            output.add(result_line);
+            render_line(line, resolved, holder_data, true, output);
         }
         return output;
     }
 
-    /**
-     * Replaces all resolved (non-list) placeholders in a single pass.
-     * If override_key/override_value is set, that key is substituted with override_value
-     * instead of its resolved value (used for list expansion).
-     * Returns null if a DATA_Replacement with remove_whole_line triggers.
-     */
-    private String replace_resolved_single_pass(String line, Map<String, Object> resolved, String override_key, String override_value) {
-        java.util.regex.Matcher matcher = PLACEHOLDER_PATTERN.matcher(line);
+    private void render_line(String line, Map<String, DATA_Resolved> resolved, HOLDER holder, boolean expand, List<String> output) {
+        if (line.indexOf('%') == -1) {
+            output.add(line);
+            return;
+        }
+
+        Matcher matcher = PLACEHOLDER_PATTERN.matcher(line);
         StringBuilder result = new StringBuilder(line.length() + 32);
         int last_end = 0;
-        boolean any_empty_removal = false;
+        boolean remove_empty = false;
+
+        String expand_key = null;
+        List<DATA_Resolved> expand_lines = null;
+        List<String> parts = null;
 
         while (matcher.find()) {
-            String key = "%" + matcher.group(1) + "%";
-            String replacement_value;
-
-            if (key.equals(override_key)) {
-                replacement_value = override_value;
-            } else {
-                Object value = resolved.get(key);
-                if (value == null) {
-                    result.append(line, last_end, matcher.end());
-                    last_end = matcher.end();
-                    continue; // unresolved placeholder, leave as-is
-                }
-                if (value instanceof List<?> list) {
-                    replacement_value = list.stream().map(Object::toString).collect(Collectors.joining("\n"));
-                } else {
-                    replacement_value = value.toString();
-                }
-                if (replacement_value.isEmpty()) replacement_value = "null";
-
-                Map<String, DATA_Replacement> replacements = replacement_data_cache.get(key);
-                if (replacements != null) {
-                    DATA_Replacement rd = replacements.containsKey(replacement_value)
-                            ? replacements.get(replacement_value)
-                            : replacements.get("default-null-replacement");
-                    if (rd != null) {
-                        if (rd.remove_whole_line) return null;
-                        replacement_value = rd.text;
-                        if (rd.remove_empty_line) any_empty_removal = true;
-                    }
-                }
-            }
+            String placeholder = "%" + matcher.group(1) + "%";
+            DATA_Resolved value = resolve_placeholder(placeholder, resolved, holder);
 
             result.append(line, last_end, matcher.start());
-            result.append(replacement_value);
             last_end = matcher.end();
+
+            if (value.lines() == null) {
+                if (value.text() == null) return;
+                result.append(value.text());
+                if (value.remove_empty()) remove_empty = true;
+            } else if (expand && (expand_key == null || expand_key.equals(placeholder))) {
+                expand_key = placeholder;
+                expand_lines = value.lines();
+                if (parts == null) parts = new ArrayList<>(2);
+                parts.add(result.toString());
+                result.setLength(0);
+            } else {
+                String joined = join_lines(value.lines());
+                result.append(joined.isEmpty() ? "null" : joined);
+            }
         }
         result.append(line, last_end, line.length());
 
-        String final_line = result.toString();
-        if (any_empty_removal && (final_line.isEmpty() || final_line.equals("null"))) return null;
-        return final_line;
+        if (parts == null) {
+            add_line(output, result.toString(), remove_empty);
+            return;
+        }
+
+        parts.add(result.toString());
+        for (DATA_Resolved element : expand_lines) {
+            add_line(output, String.join(element.text(), parts), remove_empty || element.remove_empty());
+        }
+    }
+
+    private void add_line(List<String> output, String line, boolean remove_empty) {
+        if (remove_empty && (line.isEmpty() || line.equals("null"))) return;
+        output.add(line);
+    }
+
+    private String join_lines(List<DATA_Resolved> lines) {
+        return lines.stream().map(DATA_Resolved::text).collect(Collectors.joining("\n"));
+    }
+
+    private DATA_Resolved resolve_placeholder(String placeholder, Map<String, DATA_Resolved> resolved, HOLDER holder) {
+        DATA_Resolved cached = resolved.get(placeholder);
+        if (cached != null) return cached;
+
+        HANDLER_Placeholder handler = find_handler(placeholder);
+        Object value = handler != null ? handler.handle(holder) : null;
+
+        DATA_Format format = format_data_cache.get(placeholder);
+        if (format == null) format = value instanceof Map<?, ?> ? map_format : format_data_cache.get(fallback_replacement_key);
+
+        if (value instanceof List<?> || value instanceof Map<?, ?>) {
+            cached = new DATA_Resolved(null, false, format_lines(placeholder, value, format, holder));
+        } else {
+            String text = value != null ? value.toString() : "null";
+            if (text.isEmpty()) text = "null";
+            cached = apply_replacement(placeholder, text, holder);
+
+            if (format != null && format.line != null && cached.text() != null && !cached.text().isEmpty()) {
+                Map<String, String> locals = Map.of("value", cached.text(), "key", "", "index", "1");
+                cached = new DATA_Resolved(fill_template(format.line, locals, holder), cached.remove_empty(), null);
+            }
+        }
+
+        resolved.put(placeholder, cached);
+        return cached;
+    }
+
+    private List<DATA_Resolved> format_lines(String placeholder, Object value, DATA_Format format, HOLDER holder) {
+        Iterable<?> entries = value instanceof Map<?, ?> map ? map.entrySet() : (List<?>) value;
+        List<DATA_Resolved> lines = new ArrayList<>();
+
+        for (Object entry : entries) {
+            if (format != null && format.max_lines > 0 && lines.size() >= format.max_lines) break;
+
+            String key = "";
+            String element;
+            if (entry instanceof Map.Entry<?, ?> pair) {
+                key = String.valueOf(pair.getKey());
+                element = String.valueOf(pair.getValue());
+            } else {
+                element = String.valueOf(entry);
+            }
+
+            DATA_Resolved replaced = placeholder != null
+                    ? apply_replacement(placeholder, element, holder)
+                    : new DATA_Resolved(element, false, null);
+
+            String text = replaced.text();
+            if (text == null) continue;
+            if (replaced.remove_empty() && text.isEmpty()) continue;
+
+            if (format != null && format.line != null) {
+                Map<String, String> locals = Map.of("value", text, "key", key, "index", String.valueOf(lines.size() + 1));
+                text = fill_template(format.line, locals, holder);
+            }
+            lines.add(new DATA_Resolved(text, replaced.remove_empty(), null));
+        }
+
+        if (lines.isEmpty() && format != null && format.empty != null) {
+            lines.add(new DATA_Resolved(format.empty, false, null));
+        }
+        return lines;
+    }
+
+    private DATA_Resolved apply_replacement(String placeholder, String value, HOLDER holder) {
+        DATA_Replacement data = match_replacement(replacement_data_cache.get(placeholder), value, holder);
+        if (data == null) data = match_replacement(replacement_data_cache.get(fallback_replacement_key), value, holder);
+
+        if (data == null) return new DATA_Resolved(value, false, null);
+        if (data.remove_whole_line) return new DATA_Resolved(null, false, null);
+
+        String text;
+        if (data.text != null) text = fill_template(data.text, Map.of("value", value), holder);
+        else text = data.remove_empty_line ? "" : value;
+
+        return new DATA_Resolved(text, data.remove_empty_line, null);
+    }
+
+    private DATA_Replacement match_replacement(Map<String, DATA_Replacement> replacements, String value, HOLDER holder) {
+        if (replacements == null) return null;
+
+        for (Map.Entry<String, DATA_Replacement> entry : replacements.entrySet()) {
+            DATA_Replacement data = entry.getValue();
+            boolean matches = data.condition == null
+                    ? entry.getKey().equals(value)
+                    : m_eval.evaluate(data.condition, name -> name.equals("value")
+                    ? List.of(value)
+                    : resolve_values(name, holder));
+            if (matches) return data;
+        }
+        return null;
+    }
+
+    // Placeholders used inside a template do not get replacement rules, so they can never loop
+    private String fill_template(String template, Map<String, String> locals, HOLDER holder) {
+        if (template.indexOf('%') == -1) return template;
+
+        Matcher matcher = PLACEHOLDER_PATTERN.matcher(template);
+        StringBuilder result = new StringBuilder(template.length() + 32);
+
+        while (matcher.find()) {
+            String replacement = locals.get(matcher.group(1));
+            if (replacement == null) {
+                HANDLER_Placeholder handler = holder != null ? find_handler("%" + matcher.group(1) + "%") : null;
+                replacement = handler != null ? String.valueOf(handler.handle(holder)) : matcher.group();
+            }
+            matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
+        }
+        matcher.appendTail(result);
+        return result.toString();
     }
 
     public String replace_placeholders_string(List<String> text, HOLDER holder_data) {
@@ -671,7 +814,7 @@ public class MANAGER_Placeholder {
     }
 
     public Collection<String> resolve_values(String name, HOLDER holder) {
-        HANDLER_Placeholder handler = PLACEHOLDER_HANDLERS.get("%" + name.toLowerCase(Locale.ROOT) + "%");
+        HANDLER_Placeholder handler = get_placeholder_handler("%" + name + "%");
         if (handler == null) return List.of();
 
         Object value = handler.handle(holder);

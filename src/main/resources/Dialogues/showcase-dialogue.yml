@@ -1,63 +1,101 @@
+# Dialogue layout
+#
+#   ┌────────────────────────────────────────┐
+#   │ title                                  │
+#   │ body                                   │
+#   │ inputs                                 │
+#   │ buttons / dynamic-buttons  (columns)   │
+#   │ exit-button                            │
+#   └────────────────────────────────────────┘
 
-
-title: "<dark_gray>[ <gold><b>Showcase Dialog</b> <dark_gray>]"
-external-title: "<gray>Open Showcase"
-can-close-escape: true
-after-action: "close"
-columns: 4
-
-body:
-  - "<white>Welcome, <green>%player-name%<gray>."
-  - "<white>This dialog showcases every available feature available."
-body-item: "DIAMOND"
+dialogue:
+  title: "<dark_gray>Showcase dialogue" # Dialogue title
+  external-title: "<gray>Showcase" # Title shown on buttons that open this dialogue
+  placeholder-name: "<dark_gray>[<gray>Showcase Dialogue<dark_gray>]" # Display name for the `%previous-dialogue-name%` placeholder
+  type: "multi_action" # notice | confirmation | multi_action
+  can-close-escape: true # Allow closing with Escape
+  after-action: "close" # close | none | Whether the dialogue closes after a button is clicked
+  columns: 2 # Button columns (multi_action only)
+  body: # Plain message lines
+    - "<gray>Showcase body line."
+  body-item: "DIAMOND" # Material shown as an item body
+  open-sound: "block.chest.open 1.0 1.0" # <SOUND> <VOLUME> <PITCH> | Sound to play when the dialogue is opened | Opening other dialogues will not play this sound
+  close-sound: "block.chest.close 1.0 1.0" # <SOUND> <VOLUME> <PITCH> | Sound to play when closed by the server (exit button / close()) | NOT played when the player presses Escape
+  switch-sound: "block.chest.open 1.0 0.5" # <SOUND> <VOLUME> <PITCH> | Sound to play when switching from another dialogue
 
 inputs:
-  toggle:
-    type: "bool"
-    label: "<white>Enable something"
-  difficulty:
-    type: "single_option"
-    label: "<gray>Pick difficulty"
-    options:
-      - "<green>Easy"
-      - "<white>Normal"
-      - "<red>Hard"
-  custom_name:
-    type: "text"
-    label: "<gray>Enter a name"
-  level:
-    type: "number_range"
-    label: "<gray>Select level"
-    min: 1
+  showcase-input:
+    type: "number_range" # bool | single_option | text | number_range
+    label: "<gray>Showcase value"
+    min: 0
     max: 100
     step: 1
-    initial: 1
+    initial: 50
     width: 300
-    label-format: "Level: %s (value: %s)"
 
 buttons:
-  confirm:
-    label: "<green>Confirm"
-    tooltip: "<gray>Submit your input."
+  showcase-button:
+    label: "<gray>Showcase button"
+    tooltip: "<gray>Showcase tooltip"
+    icon: "item/diamond" # Optional sprite icon: <atlas>|<path>
     width: 150
-    then:
-      - "[MESSAGE] <green>Confirmed! Name: <white>%input_custom_name% <green>| Level: <white>%input_level% <green>| Difficulty: <white>%input_difficulty% <green>| Toggle: <white>%input_toggle%"
-  info:
-    label: "<aqua>Info"
-    tooltip: "<gray>Just a message."
+    actions:
+      LEFT_CLICK: # Dialogue buttons only have LEFT_CLICK
+        - "[MESSAGE] <gray>Clicked!"
+    variations: # Named variants, picked by the Java handler that builds the button (see dynamic-buttons)
+      showcase-variation:
+        label: "<yellow>Showcase variation" # Anything left out falls back to the button's own value
+        actions:
+          LEFT_CLICK:
+            - "[MESSAGE] <yellow>Clicked the variation!"
+
+  showcase-event-button:
+    label: "<gray>Event button"
     width: 150
-    then:
-      - "[MESSAGE] <aqua>You clicked info."
-  open_gui:
-    label: "<yellow>Open GUI"
-    tooltip: "<gray>Opens a GUI."
+    actions:
+      event:
+        LEFT_CLICK:
+          showcase-event-action-1:
+            weight: 0 # Set to -1 to always execute | Set ALL to 0 to execute all of them | Set to anything else to execute ONE of them.
+            chance:
+              amount: 100.0 # Chance to execute
+              reroll-weight: false # Re-roll for the other groups in this click-type, if there are none -> run 'fail'
+              reroll-fail:
+                - "[MESSAGE] <red>Failed `click` chance!"
+            conditions: # Conditions & actions, don't use "if:" to skip the condition check entirely (always run)
+              if:
+                condition: "true"
+                self-use: true
+                cooldown: 100 # Ticks - Cooldowns are applied per-condition
+                then:
+                  - "[MESSAGE] <gray>Click!"
+                on-cooldown:
+                  self-use: true
+                  cooldown: 10
+                  then:
+                    - "[MESSAGE] <red>Cooldown!"
+
+  showcase-back:
+    label: "<white>Back"
+    tooltip: "<gray>Back to %previous-dialogue-name%"
     width: 150
-    then:
-      - "[SPECIAL] gui-open GUIs/showcase-gui.yml"
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] dialog-back" # Opens the previous dialogue
+
+dynamic-buttons:
+  showcase-dynamic:
+    type: "online-players" # Registered dynamic handler that builds the buttons
+    label: "<gray>%entry-name%"
+    width: 150
+    actions:
+      LEFT_CLICK:
+        - "[MESSAGE] <gray>Clicked %entry-name%"
 
 exit-button:
   label: "<dark_gray>Close"
-  tooltip: "<gray>Close without doing anything."
+  tooltip: "<gray>Close the dialogue."
   width: 150
-  then:
-    - "[MESSAGE] <dark_gray>Closed."
+  actions:
+    LEFT_CLICK:
+      - "[MESSAGE] <dark_gray>Closed."

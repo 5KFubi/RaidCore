@@ -24,6 +24,8 @@ import static me.fivekfubi.raidcore.RaidCore.*;
 public class MANAGER_Executable {
 
     public final String FLAG_self_send = "--s";
+    public final String FLAG_chance = "--c";
+    public final String FLAG_delay = "--d";
 
     public void execute(
             String plugin_name,
@@ -47,23 +49,56 @@ public class MANAGER_Executable {
         for (Entity target : entities){
             if (target == null) continue;
             for (String executable_string : executables){
-                // ["tag", "<chance>", "<flag>", "executable"]
+                // ["tag", "<chance>", "<flags>", "executable"]
                 String[] split = split_executable(executable_string);
-                String tag = split[0];
-                String chance_string = split[1];
-                String flag = split[2];
-                String to_execute = split[3];
                 double chance = 100;
                 try{
-                    chance = Double.parseDouble(chance_string);
+                    chance = Double.parseDouble(split[1]);
                 }catch (Exception ignored){}
                 if (Math.random() * 100 > chance) {
                     continue;
                 }
 
-                Location target_location = target.getLocation();
+                long delay = 0;
+                String delay_value = get_flag_value(split[2], FLAG_delay);
+                if (delay_value != null) {
+                    try{
+                        delay = Long.parseLong(delay_value);
+                    }catch (NumberFormatException ignored){}
+                }
 
-                switch (tag){
+                double final_chance = chance;
+                if (delay > 0) {
+                    Bukkit.getScheduler().runTaskLater(CORE, () -> {
+                        run_executable(plugin_name, sender, target, self_use, event_type, targets, blocks, executables, holder, split, final_chance);
+                    }, delay);
+                } else {
+                    run_executable(plugin_name, sender, target, self_use, event_type, targets, blocks, executables, holder, split, final_chance);
+                }
+            }
+        }
+    }
+
+    private void run_executable(
+            String plugin_name,
+            LivingEntity sender,
+            Entity target,
+            boolean self_use,
+            String event_type,
+            Set<Entity> targets,
+            Set<Block> blocks,
+            List<String> executables,
+            HOLDER holder,
+            String[] split,
+            double chance
+    ){
+        String tag = split[0];
+        String chance_string = split[1];
+        String flag = split[2];
+        String to_execute = split[3];
+        Location target_location = target.getLocation();
+
+        switch (tag){
                     case "message" -> {
                         target.sendMessage(m_placeholder.replace_placeholders_component(to_execute, holder));
                     }
@@ -79,7 +114,7 @@ public class MANAGER_Executable {
                         }
                         String final_to_execute = to_execute;
                         Bukkit.getScheduler().runTask(CORE, () -> {
-                            if (flag.equals(FLAG_self_send)){
+                            if (has_flag(flag, FLAG_self_send)){
                                 Bukkit.getServer().dispatchCommand(target, final_to_execute);
                             }else{
                                 Bukkit.getServer().dispatchCommand(Bukkit.getServer().getConsoleSender(), final_to_execute);
@@ -240,12 +275,14 @@ public class MANAGER_Executable {
                             t.printStackTrace();
                         }
                     }
-                }
-            }
         }
     }
 
     public void register_default(){
+        register_flag(FLAG_chance, true);
+        register_flag(FLAG_delay, true, "--delay");
+        register_flag(FLAG_self_send, false);
+
         register_special_tag("gui-open", (
                 plugin_name,
                 executable_parts,
@@ -381,12 +418,44 @@ public class MANAGER_Executable {
             return true;
         });
 
+        register_special_tag("music-play", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player && executable_parts.length > 1) {
+                String music_id = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
+                m_music.play(player, music_id);
+            }
+            return true;
+        });
+
+        register_special_tag("music-edit", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player && executable_parts.length > 1) {
+                String music_id = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
+                m_music.edit(player, music_id);
+            }
+            return true;
+        });
+
         register_special_tag("dialog-close", (
                 plugin_name, executable_parts, split, tag, chance_string, flag,
                 to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
         ) -> {
             if (target instanceof Player player) {
                 m_dialogue.close(player);
+            }
+            return true;
+        });
+
+        register_special_tag("dialog-back", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player) {
+                m_dialogue.back_dialogue(player);
             }
             return true;
         });
@@ -427,11 +496,54 @@ public class MANAGER_Executable {
         String[] parts = inside.split(" ");
         String command = parts[0].toLowerCase();
         String num = "100";
-        String flag = "--c";
+        List<String> flags = new ArrayList<>();
         for (int i = 1; i < parts.length; i++) {
-            if (parts[i].startsWith("--")) flag = parts[i].toLowerCase();
-            else num = parts[i];
+            if (parts[i].startsWith("--")) {
+                String lowered = parts[i].toLowerCase();
+                String name = FLAG_ALIASES.getOrDefault(lowered, lowered);
+                boolean has_value = i + 1 < parts.length && !parts[i + 1].startsWith("--");
+                if (FLAG_VALUES.getOrDefault(name, false) && has_value) {
+                    flags.add(name + "=" + parts[++i]);
+                } else {
+                    flags.add(name);
+                }
+            } else {
+                num = parts[i];
+            }
         }
+        String flag = String.join(" ", flags);
+        String chance_value = get_flag_value(flag, FLAG_chance);
+        if (chance_value != null) num = chance_value;
         return new String[] {command, num, flag, after};
+    }
+
+    public final Map<String, String> FLAG_ALIASES = new HashMap<>();
+    public final Map<String, Boolean> FLAG_VALUES = new HashMap<>();
+
+    public void register_flag(String name, boolean takes_value, String... aliases) {
+        String formatted = name.toLowerCase(Locale.ROOT);
+        FLAG_VALUES.put(formatted, takes_value);
+        FLAG_ALIASES.put(formatted, formatted);
+        for (String alias : aliases) {
+            FLAG_ALIASES.put(alias.toLowerCase(Locale.ROOT), formatted);
+        }
+    }
+
+    public boolean has_flag(String flags, String name) {
+        for (String flag : flags.split(" ")) {
+            int eq = flag.indexOf('=');
+            String key = eq == -1 ? flag : flag.substring(0, eq);
+            if (key.equals(name)) return true;
+        }
+        return false;
+    }
+
+    public String get_flag_value(String flags, String name) {
+        for (String flag : flags.split(" ")) {
+            int eq = flag.indexOf('=');
+            if (eq == -1) continue;
+            if (flag.substring(0, eq).equals(name)) return flag.substring(eq + 1);
+        }
+        return null;
     }
 }

@@ -5,6 +5,7 @@ import me.fivekfubi.raidcore.Database.Data.DB_DATA;
 import me.fivekfubi.raidcore.Database.Data.DB_DATA_Column;
 import me.fivekfubi.raidcore.Economy.Data.DATA_Discount;
 import me.fivekfubi.raidcore.GUI.Data.DATA_Storage;
+import me.fivekfubi.raidcore.Music.Data.DATA_Music;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -137,6 +138,26 @@ public class MANAGER_Database {
                 storage_class,
                 storage_columns.get(storage_class)
         );
+
+        Class<?> music_class = DATA_Music.class;
+        Map<Class<?>, LinkedHashMap<String, DB_DATA_Column>> music_columns =
+                DB_DATA_Builder.build(music_class)
+                        .register("name", null, null, String.class, "Untitled")
+                        .register("delay", null, null, int.class, "5")
+                        .register("steps", null, null, int.class, "16")
+                        .register("loop", null, null, boolean.class, "0")
+                        .register("start_step", null, null, int.class, "-1")
+                        .register("end_step", null, null, int.class, "-1")
+                        .register("data", "deserialize", "serialize", String.class, "")
+                        .build();
+
+        register_database(
+                CORE,
+                "music",
+                m_music.music_cache,
+                music_class,
+                music_columns.get(music_class)
+        );
     }
 
     public long DATABASE_UPDATE_INTERVAL = 60L;
@@ -173,11 +194,6 @@ public class MANAGER_Database {
             }
         }
     }
-
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-
 
     public void update_databases(){
         for (JavaPlugin plugin : registered_databases.keySet()){
@@ -365,10 +381,6 @@ public class MANAGER_Database {
         }
     }
 
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-
     public String generate_data_query(String table_name, Map<String, String> columns) {
         StringBuilder query = new StringBuilder("CREATE TABLE IF NOT EXISTS " + table_name + " (\n");
         query.append("id TEXT PRIMARY KEY,\n");
@@ -413,9 +425,5 @@ public class MANAGER_Database {
     public <T> Map<String, T> cast_map(Map<String, Object> raw) {
         return (Map<String, T>) raw;
     }
-
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
 
 }

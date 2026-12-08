@@ -46,9 +46,6 @@ public class MANAGER_Web {
     private static final long CODE_TTL_MILLIS = 2 * 60 * 1000L;
     private final Gson gson = new GsonBuilder().create();
 
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
     /// Raw sites - plugin supplies its own HttpHandler and does everything itself.
     /// Use register_rest_site below unless you specifically need raw control.
 
@@ -72,9 +69,6 @@ public class MANAGER_Web {
         return config.getInt("web.port", 8642);
     }
 
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ----------------------------------------------------------------------------------------------------------
     /// REST sites - the plugin only registers routes and (optionally) a frontend resource.
     /// Everything else (CORS, OPTIONS, /api parsing, auth, JSON, static HTML, login codes) is handled here.
 

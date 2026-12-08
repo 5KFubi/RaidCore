@@ -1,6 +1,5 @@
 
 
-
 # ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
 # ║                                                    TEXT FORMAT                                                   ║
 # ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
@@ -19,35 +18,57 @@ format:
     minutes: "m"
     seconds: "s"
     milliseconds: "ms"
+    separator: "," # Text between each value
+    padding: 2 # Minimum digits: 2 = "05s", 1 = "5s"
+    max-units: 3 # How many values can be shown, starting from the biggest one
+    hide-zero: false # Hide values that are 0, example: "00m"
   money:
     prefix: "<green>"
     suffix: "$"
+    decimals: 1 # Decimals used by abbreviated numbers
+    abbreviations: # Name: amount it starts at, add or remove as many as you want
+      K: 1000
+      M: 1000000
+      B: 1000000000
   list:
-    prefix: "<dark_gray>- <gray>"
-    suffix: ""
+    line: "<dark_gray>- <gray>%value%" # %value% / %index%
+    empty: "<gray>None" # Shown when there is nothing in the list
+    max-lines: 0 # 0 = no limit
   map:
-    prefix: "<dark_gray>- <gray>"
-    suffix: " <gray>(%map-value-amount%x)"
+    line: "<dark_gray>- <gray>%key% <gray>(%value%x)" # %key% / %value% / %index%
+    empty: "<gray>None"
+    max-lines: 0
 
 
-# ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
-# ║                                             PLACEHOLDER REPLACEMENTS                                             ║
-# ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+    # ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+    # ║                                             PLACEHOLDER REPLACEMENTS                                             ║
+    # ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
 
     # NOTE
     # If you don't plan to add special rules for a placeholder you can comment it out,
     #  adding rules consumes slightly more performance. <- This applies if the placeholder is used a lot, otherwise go wild.
 
+    # RULES
+    # Checked from top to bottom, the first match wins
+    # condition - Example: "%value% > 5 && %value% < 10", if missing the name of the rule must equal the value
+    #   Operators: == != < <= > >= && || ! ( )
+    #   Text: %value% == 'abc' / Starts with: %value% == 'abc*' / Contains: %value%.contains('*abc*')
+    #   "true" always matches. < and > only work on plain numbers (not formatted money or time)
+    # text - Replacement, can use %value% (original value) and other placeholders
+
 placeholders: # Replacements / Values
   default-null-replacement: # SPECIAL DEFAULT CASE // Fallback
     # Commenting this out will result in every null placeholder value to be "null"
-    # This will apply to every placeholder that does not have its own case, see bellow
+    # This will apply to every placeholder when none of its own rules match
+    format: # Default look for every placeholder without its own "format" (maps use "format.map" above)
+      line: "%value%" # Example: "<white>%value%" (this also affects commands, UUIDs and PlaceholderAPI)
     replacements:
-      null: "<yellow>Unknown"
+      'null':
+        text: "<yellow>Unknown"
 
   random-value: # Placeholder name
-    replacements: # Replace the value with X if the value equals the replacement
-      null:
+    replacements: # Replace the value with X if the rule matches
+      'null':
         text: "<yellow>N/A" # Replacement
         remove-whole-line: false # If the value matches, remove the line
         remove-empty-line: false # If the value matches AND the line does not have any other text on it, remove the line
@@ -55,4 +76,50 @@ placeholders: # Replacements / Values
         text: "<yellow>None"
         remove-whole-line: false
         remove-empty-line: false
+
+
+  # ──────────────── FULL EXAMPLES ────────────────
+  # These placeholders do not exist, change the name to a real one to use them
+
+  example-number: # %example-number%
+    format:
+      line: "<white>%value%" # Applied after the rules below
+    replacements: # The rule names can be anything
+      nothing:
+        condition: "%value% == 0"
+        remove-whole-line: true
+      unknown:
+        condition: "%value%.contains('*null*')"
+        text: "<yellow>N/A"
+        remove-empty-line: true
+      low:
+        condition: "%value% < 10"
+        text: "<red>%value% (low)"
+      bulk:
+        condition: "%value% > 64 && %value% <= 1000"
+        text: "<gold>%value% (bulk)"
+      other:
+        condition: "true"
+        text: "<gray>%value% for %player-name%"
+
+  example-list: # %example-list%
+    format:
+      line: "<dark_gray>%index%. <green>%value%"
+      empty: "<gray>Nobody"
+      max-lines: 10
+    replacements: # Checked against every entry of the list
+      hidden:
+        condition: "%value% == 'Notch'"
+        remove-whole-line: true
+
+  example-map: # %example-map%
+    format:
+      line: "<dark_gray>- <aqua>%key% <gray>x%value%"
+      empty: "<gray>Nothing"
+      max-lines: 5
+    replacements: # Checked against every value of the map
+      single:
+        condition: "%value% == 1"
+        text: "one"
+
   # Add as many as you want here

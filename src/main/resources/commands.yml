@@ -188,3 +188,80 @@ commands:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>GUI not found: <yellow>%gui-ref%"
           success:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Opened <yellow>%gui-ref% <gray>for <green>%target-name%"
+      dialogue:
+        permission: "raidcore.admin.use.dialogue"
+        description:
+          - "Opens any loaded dialogue."
+        messages:
+          missing-permission:
+            - "You don't have permission to use /raidcore dialogue"
+          usage:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Usage"
+            - "<dark_gray>・<gray>dialogue open [player] <plugin>:<path>"
+            - "<dark_gray>・<gray>Example: <yellow>dialogue open Steve raidcore:Dialogues/showcase-dialogue.yml"
+            - " "
+          target-not-found:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Player not found"
+            - "<dark_gray>・<gray>The player <yellow>%target-name%<gray> was not found."
+            - " "
+          dialogue-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Dialogue not found: <yellow>%gui-ref%"
+          success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Opened <yellow>%gui-ref% <gray>for <green>%target-name%"
+      music:
+        permission: "raidcore.admin.use.music"
+        description:
+          - "Play, create and delete songs of the music editor."
+        messages:
+          missing-permission:
+            - "You don't have permission to use /raidcore music"
+          usage:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Music commands"
+            - "<dark_gray>・<gray>music play <song|random> [player] [volume]"
+            - "<dark_gray>・<gray>music playat <song|random> <world> <x> <y> <z> [volume]"
+            - "<dark_gray>・<gray>music create <song> [player]"
+            - "<dark_gray>・<gray>music import <file.mid> [delay]"
+            - "<dark_gray>・<gray>music export <song>"
+            - "<dark_gray>・<gray>music delete <song>"
+            - " "
+          song-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Song not found: <yellow>%music-id%"
+          no-songs:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>There are no songs yet."
+          already-exists:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>A song named <yellow>%music-id% <red>already exists."
+          target-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Player not found: <yellow>%target-name%"
+          player-only:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Name a player, this can only default to a player sender."
+          world-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>World not found: <yellow>%music-world%"
+          invalid-number:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Invalid number: <yellow>%input%"
+          play-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Playing <yellow>%music-id% <gray>for <green>%target-name% <dark_gray>(volume %music-volume%)"
+          playat-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Playing <yellow>%music-id% <gray>at <green>%music-location% <dark_gray>(volume %music-volume%)"
+          create-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Created <yellow>%music-id%<gray>, opened the editor for <green>%target-name%"
+          delete-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Deleted <yellow>%music-id%"
+          cannot-delete-demo:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>The demo song can't be deleted, it is recreated on every reload."
+          import-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>MIDI file not found in the <yellow>Music <red>folder."
+          import-failed:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>That file is not a valid MIDI."
+          import-empty:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>That MIDI has no notes."
+          import-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Imported <yellow>%music-id% <dark_gray>(%music-tracks% tracks, %music-steps% steps, delay %music-delay%)"
+          export-failed:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Could not write the MIDI file."
+          export-empty:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>That song has no notes to export."
+          export-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Exported <yellow>%music-id% <dark_gray>(%music-tracks% tracks, %music-skipped% skipped) <gray>to the Music folder"

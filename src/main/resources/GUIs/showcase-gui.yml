@@ -16,13 +16,13 @@
 #
 
 gui:
-  title: "<dark_grey>Showcase menu" # GUI title
+  title: "<dark_gray>Showcase menu" # GUI title
   placeholder-name: "<dark_gray>[<gray>Showcase Menu<dark_gray>]" # Display name for the `%previous-gui-name%` placeholder
   size: 6 # How many rows the GUI should have
   refresh-rate: 1 # Refresh the GUI every X ticks
   inactivity-timer: 2400 # Ticks | Amount it takes to close the inventory due to inactivity | Set to 0 to disable
   inactivity-message:
-    - "<dark_grey>GUI closed due to inactivity."
+    - "<dark_gray>GUI closed due to inactivity."
   open-sound: "block.chest.open 1.0 1.0" # <SOUND> <VOLUME> <PITCH> | Sound to play when the GUI is opened | Opening other GUIs will not play this sound
   close-sound: "block.chest.close 1.0 1.0" # <SOUND> <VOLUME> <PITCH> | Sound to play when the GUI is closed | Switching to other GUIs will not play this sound
   switch-sound: "block.chest.open 1.0 0.5" # <SOUND> <VOLUME> <PITCH> | Sound to play when switching to another GUI
@@ -80,7 +80,7 @@ groups:
         actions:
           LEFT_CLICK:
             - "[MESSAGE] showcase-group-1 1" # <SOUND NAME> <VOLUME> <PITCH>
-          right-click:
+          RIGHT_CLICK:
             - "[MESSAGE] showcase-group-1 1" # <SOUND NAME> <VOLUME> <PITCH>
     3: # Page number
       showcase-id: # Item ID
@@ -100,7 +100,7 @@ groups:
         actions:
           LEFT_CLICK:
             - "[MESSAGE] showcase-group-1 2" # <SOUND NAME> <VOLUME> <PITCH>
-          right-click:
+          RIGHT_CLICK:
             - "[MESSAGE] showcase-group-1 2" # <SOUND NAME> <VOLUME> <PITCH>
 
   showcase-item:
@@ -228,10 +228,10 @@ groups:
           LEFT_CLICK:
             - "[MESSAGE] page-change back"
             - "[SPECIAL] change-page showcase-group-2 backward"
-          right-click:
+          RIGHT_CLICK:
             - "[MESSAGE] page-change back"
             - "[SPECIAL] change-page showcase-group-2 backward"
-          drop:
+          DROP:
             - "[MESSAGE] page-change back reset"
             - "[SPECIAL] change-page showcase-group-2 1"
       next: # Item ID
@@ -247,9 +247,9 @@ groups:
           LEFT_CLICK:
             - "[MESSAGE] page-change front"
             - "[SPECIAL] change-page showcase-group-2 forward"
-          right-click:
+          RIGHT_CLICK:
             - "[MESSAGE] page-change front"
             - "[SPECIAL] change-page showcase-group-2 forward"
-          drop:
+          DROP:
             - "[MESSAGE] page-change reset"
             - "[SPECIAL] change-page showcase-group-2 1"

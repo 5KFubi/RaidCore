@@ -1,0 +1,1 @@
+Paste .mid files in here and run `/rc music import <file-name>` to import it.

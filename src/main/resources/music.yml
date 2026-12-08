@@ -1,0 +1,294 @@
+# ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+# ║                                                   MUSIC EDITOR                                                   ║
+# ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+limits:
+  max-steps: 4096 # Max steps a song can have | Must be a multiple of 16
+  max-tracks: 99 # Max tracks a song can have
+  visible-tracks: 7 # Tracks shown in the editor at once
+  min-delay: 1 # Ticks | Lowest delay between steps
+  max-delay: 100 # Ticks | Highest delay between steps
+  min-pitch: 0 # Also change the "note_pitch" slider in Dialogues/music-editor.yml
+  max-pitch: 24 # Also change the "note_pitch" slider in Dialogues/music-editor.yml
+  max-history: 50 # How many undo steps are stored per editor | LOW PERFORMANCE IMPACT
+  sound-picker-max-results: 100 # Max sounds shown in the sound picker at once | Search to narrow the list
+  roll-pitches: 7 # Pitch rows shown in the piano roll at once
+
+defaults:
+  demo-id: "demo" # Song that is created automatically if it doesn't exist
+  tracks: 4 # Tracks a new song starts with
+  delay: 5 # Ticks
+  steps: 16 # Must be a multiple of 16
+
+# Order = the order they cycle in when clicking the instrument button, and the order new tracks get them
+# The FIRST one is also used when a saved track has an instrument that was removed from here
+instruments:
+  HARP:
+    label: "<yellow>HARP" # Text on the button
+    sound: "block.note_block.harp" # Sound that gets played | Resource pack sounds work too
+  BASS:
+    label: "<yellow>BASS"
+    sound: "block.note_block.bass"
+  BASEDRUM:
+    label: "<yellow>BASEDRUM"
+    sound: "block.note_block.basedrum"
+  SNARE:
+    label: "<yellow>SNARE"
+    sound: "block.note_block.snare"
+  HAT:
+    label: "<yellow>HAT"
+    sound: "block.note_block.hat"
+  FLUTE:
+    label: "<yellow>FLUTE"
+    sound: "block.note_block.flute"
+  BELL:
+    label: "<yellow>BELL"
+    sound: "block.note_block.bell"
+  GUITAR:
+    label: "<yellow>GUITAR"
+    sound: "block.note_block.guitar"
+  CHIME:
+    label: "<yellow>CHIME"
+    sound: "block.note_block.chime"
+  XYLOPHONE:
+    label: "<yellow>XYLOPHONE"
+    sound: "block.note_block.xylophone"
+  IRON_XYLOPHONE:
+    label: "<yellow>IRON_XYLOPHONE"
+    sound: "block.note_block.iron_xylophone"
+  COW_BELL:
+    label: "<yellow>COW_BELL"
+    sound: "block.note_block.cow_bell"
+  DIDGERIDOO:
+    label: "<yellow>DIDGERIDOO"
+    sound: "block.note_block.didgeridoo"
+  BIT:
+    label: "<yellow>BIT"
+    sound: "block.note_block.bit"
+  BANJO:
+    label: "<yellow>BANJO"
+    sound: "block.note_block.banjo"
+  PLING:
+    label: "<yellow>PLING"
+    sound: "block.note_block.pling"
+
+# Toolbar buttons | Order = the order they are shown in
+# Available keys: play, stop, page-prev, page-next, trk-up, trk-down, bpm-dec, bpm-val, bpm-inc, trk-add, trk-del, loop, undo, redo, save, set, roll, close
+toolbar:
+  play:
+    label: "<green>▶ Play"
+    active-label: "<yellow>Playing" # Shown while the song is playing
+    tooltip: "<gray>Play from the start mark"
+    wide: true # Use the wide button width
+  stop:
+    label: "<red>■ Stop"
+    tooltip: "<gray>Stop and go to start"
+    wide: true
+  page-prev:
+    label: "<white>◀"
+    tooltip: "<gray>Page left"
+  page-next:
+    label: "<white>▶"
+    tooltip: "<gray>Page right"
+  trk-up:
+    label: "<white>▲"
+    tooltip: "<gray>Tracks up"
+  trk-down:
+    label: "<white>▼"
+    tooltip: "<gray>Tracks down"
+  bpm-dec:
+    label: "<white>-"
+    tooltip: "<gray>Delay down"
+  bpm-val:
+    label: "<yellow>%music-delay%"
+    tooltip: "<gray>Delay in ticks"
+  bpm-inc:
+    label: "<white>+"
+    tooltip: "<gray>Delay up"
+  trk-add:
+    label: "<green>+T"
+    tooltip: "<gray>Add track"
+  trk-del:
+    label: "<red>-T"
+    tooltip: "<gray>Remove last track"
+  loop:
+    label: "<gray>Lp"
+    active-label: "<green>Lp" # Shown while loop is on
+    tooltip: "<gray>Loop on/off"
+  undo:
+    label: "<dark_gray>Un"
+    active-label: "<white>Un" # Shown when there is something to undo
+    tooltip: "<gray>Undo"
+  redo:
+    label: "<dark_gray>Re"
+    active-label: "<white>Re" # Shown when there is something to redo
+    tooltip: "<gray>Redo"
+  save:
+    label: "<green>Sv"
+    tooltip: "<gray>Save song"
+  set:
+    label: "<gold>Cf"
+    tooltip: "<gray>Song settings"
+  roll:
+    label: "<light_purple>PR"
+    active-label: "<green>PR" # Shown while the piano roll is open
+    tooltip: "<gray>Piano roll for the selected track | Click again to go back"
+  close:
+    label: "<dark_gray>x"
+    tooltip: "<gray>Close"
+
+# Options shown when a step number is selected | Order = the order shown | Max 5
+# Available keys: play, start, end, clear, close
+step-options:
+  play:
+    label: "<green>▶ Here"
+    tooltip: "<gray>Play from this step"
+  start:
+    label: "<aqua>Start"
+    active-label: "<green>Start ✓" # Shown when this step is the start mark
+    tooltip: "<gray>Mark as song start"
+  end:
+    label: "<gold>End"
+    active-label: "<red>End ✓" # Shown when this step is the end mark
+    tooltip: "<gray>Mark as song end"
+  clear:
+    label: "<gray>Clear"
+    tooltip: "<gray>Remove start / end marks"
+  close:
+    label: "<gray>Close"
+    tooltip: "<gray>Deselect step"
+
+# Everything else in the editor
+text:
+  panel:
+    note: # Shown when a note is selected
+      title:
+        label: "<gold>NOTE"
+      position:
+        label: "<gray>T%track% S%step%"
+      apply:
+        label: "<green>Apply"
+        tooltip: "<gray>Apply the sliders"
+      values:
+        label: "<yellow>%pitch%|%volume%"
+      remove:
+        label: "<red>Remove"
+        tooltip: "<gray>Remove note"
+      deselect:
+        label: "<gray>Clear"
+        tooltip: "<gray>Deselect note"
+    step: # Shown when a step number is selected | The buttons come from "step-options"
+      title:
+        label: "<gold>Step %step%"
+    track: # Shown when a track is selected
+      title:
+        label: "<yellow>Trk %track%"
+        tooltip: "<gray>Rename track <white>%name%"
+      deselect:
+        label: "<gray>Clear"
+        tooltip: "<gray>Deselect track"
+      up:
+        label: "<white>▲"
+        tooltip: "<gray>Move track up"
+      down:
+        label: "<white>▼"
+        tooltip: "<gray>Move track down"
+      duplicate:
+        label: "<aqua>Copy"
+        tooltip: "<gray>Duplicate track"
+      delete:
+        label: "<red>Delete"
+        tooltip: "<gray>Delete track"
+      clear-page:
+        label: "<gold>Clr Pg"
+        tooltip: "<gray>Remove all notes on the visible page of this track"
+      clear-all:
+        label: "<red>Clr All"
+        tooltip: "<gray>Remove all notes of this track"
+  header:
+    tracks:
+      label: "<gray>Tracks"
+      tooltip: "<gray>Tracks"
+    instrument:
+      label: "<gray>Instrument"
+      tooltip: "<gray>Instrument"
+  track:
+    selected: "<yellow>▸"
+    unselected: "<gray>▸"
+    select-tooltip: "<gray>Select track"
+    muted: "<red>○ %name%"
+    unmuted: "<green>● %name%"
+    mute-tooltip: "<gray>Mute / unmute"
+    instrument-tooltip: "<gray>Change sound"
+    roll: "<light_purple>PR" # Button in front of each track
+    roll-tooltip: "<gray>Piano roll for track %track%"
+    sound: "<aqua>%name%" # Button text when the track uses a sound that is not one of the instruments | %name% = last part of the sound name
+  cell:
+    empty: "<dark_gray>□"
+    empty-alt: "<gray>□" # Every second group of 4 steps
+    empty-playing: "<yellow>□"
+    note: "<green>■"
+    note-selected: "<yellow>■"
+    note-playing: "<gold>■"
+    tooltip: "<gray>Track %track% <dark_gray>| <gray>step %step%"
+    tooltip-note: " <dark_gray>| <gray>pitch %pitch%" # Added to the tooltip when the cell has a note
+  step-number:
+    normal: "<white>%step%"
+    alt: "<gray>%step%" # Every second group of 4 steps
+    outside: "<dark_gray>%step%" # Outside the start / end marks
+    start: "<green>%step%"
+    end: "<red>%step%"
+    start-end: "<gold>%step%" # Start and end on the same step
+    playing: "<yellow>%step%"
+    selected: "<u>%text%" # Wraps the step number while it is selected
+    tooltip: "<gray>Step %step%"
+    tooltip-start: " <dark_gray>| <green>Start"
+    tooltip-end: " <dark_gray>| <red>End"
+  roll:
+    pad: " "
+    up:
+      label: "<white>▲"
+      tooltip: "<gray>Pitches up"
+    down:
+      label: "<white>▼"
+      tooltip: "<gray>Pitches down"
+    pitch: "<gray>%pitch%" # Pitch label on the left
+    back:
+      label: "<gold>Bk" # Replaces the close button while the piano roll is open
+      tooltip: "<gray>Back to the editor"
+    track-prev:
+      tooltip: "<gray>Previous track"
+    track-next:
+      tooltip: "<gray>Next track"
+    copy:
+      label: "<aqua>Copy"
+      tooltip: "<gray>Copy the notes of this page"
+    paste:
+      label: "<green>Paste"
+      tooltip: "<gray>Replace this page with the copied notes"
+    copy-next:
+      label: "<yellow>Copy ▶"
+      tooltip: "<gray>Copy this page to the next one and go there"
+    clear-page:
+      label: "<gold>Clear page"
+      tooltip: "<gray>Remove all notes on this page of the track"
+    clear-all:
+      label: "<red>Clear all"
+      tooltip: "<gray>Remove all notes of the track"
+    cell:
+      tooltip: "<gray>Pitch %pitch% <dark_gray>| <gray>step %step%"
+      tooltip-note: " <dark_gray>| <gray>volume %volume%" # Added when the cell has the note
+  sound-picker:
+    pad: " "
+    search:
+      label: "<aqua>Search"
+      tooltip: "<gray>Showing %shown% of %matches% sounds <dark_gray>| <gray>Search: <white>%query%"
+    clear:
+      label: "<gray>Clear search"
+      tooltip: "<gray>Show all sounds"
+    preview:
+      label: "<green>▶"
+      tooltip: "<gray>Preview <white>%name%"
+    entry: "<white>%name%"
+    entry-selected: "<yellow>%name%"
+    entry-tooltip: "<gray>Use <white>%name%"

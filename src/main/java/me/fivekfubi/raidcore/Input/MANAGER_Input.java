@@ -20,6 +20,10 @@ import static me.fivekfubi.raidcore.RaidCore.*;
 
 public class MANAGER_Input implements Listener {
 
+    public static final String BUTTON_KEY = "button";  // clicked dialogue button id, added to the callback values
+    public static final String EXIT_BUTTON = "exit";   // id of the dialogue exit button
+    public static final String VALUE_KEY   = "value";  // key of the submitted value
+
     public final Map<UUID, Consumer<Map<String, Object>>> pending = new ConcurrentHashMap<>();
 
     public String default_title    = null;

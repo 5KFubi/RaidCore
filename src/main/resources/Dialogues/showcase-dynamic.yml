@@ -1,0 +1,37 @@
+# Dialogue layout
+#
+#   ┌────────────────────────────────────────┐
+#   │ title                                  │
+#   │ body                                   │
+#   │ inputs                                 │
+#   │ buttons / dynamic-buttons  (columns)   │
+#   │ exit-button                            │
+#   └────────────────────────────────────────┘
+
+dialogue:
+  title: "<dark_gray>[ <gold><b>Dynamic Test</b> <dark_gray>]" # Dialogue title
+  placeholder-name: "<dark_gray>[<gray>Dynamic Test<dark_gray>]" # Display name for the `%previous-dialogue-name%` placeholder
+  type: "multi_action" # notice | confirmation | multi_action
+  can-close-escape: true # Allow closing with Escape
+  after-action: "close" # close | none | Whether the dialogue closes after a button is clicked
+  columns: 200 # Button columns (multi_action only)
+  body: # Plain message lines
+    - "<white>Pick an entry."
+
+dynamic-buttons:
+  entries:
+    type: "random-entries" # Registered dynamic handler that builds the buttons
+    icon: "item/diamond" # Optional sprite icon: <atlas>|<path>
+    label: "<yellow>%entry-name%"
+    tooltip: "<gray>Click to select <white>%entry-name%"
+    width: 150
+    actions:
+      LEFT_CLICK:
+        - "[MESSAGE] <green>You picked <white>%entry-name%"
+
+exit-button:
+  label: "<dark_gray>Close"
+  width: 150
+  actions:
+    LEFT_CLICK:
+      - "[MESSAGE] <dark_gray>Closed."

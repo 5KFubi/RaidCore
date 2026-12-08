@@ -37,6 +37,8 @@ public class MANAGER_Message {
         if (path == null) return;
         List<String> message = get_message(plugin_name, path);
         if (message == null) return;
+        if (holder_data == null) holder_data = new HOLDER();
+        holder_data.set(NKEY.message_plugin.getKey(), plugin_name);
         entity.sendMessage(m_placeholder.replace_placeholders_component(message, holder_data));
     }
     public void load_messages(JavaPlugin plugin){
@@ -69,11 +71,13 @@ public class MANAGER_Message {
                 if (!list.isEmpty()) {
                     Map<String, List<String>> plugin_messages = messages.computeIfAbsent(plugin_name, k -> new HashMap<>());
                     plugin_messages.put(path, list);
+                    m_placeholder.register_message_placeholders(plugin_name, path);
                 } else {
                     String str = section.getString(key);
                     if (str != null) {
                         Map<String, List<String>> plugin_messages = messages.computeIfAbsent(plugin_name, k -> new HashMap<>());
                         plugin_messages.put(path, List.of(str));
+                        m_placeholder.register_message_placeholders(plugin_name, path);
                     }
                 }
             }

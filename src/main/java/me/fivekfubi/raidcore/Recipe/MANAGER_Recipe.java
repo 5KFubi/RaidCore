@@ -31,10 +31,6 @@ public class MANAGER_Recipe implements Listener {
     public final List<NamespacedKey> registered_mixes = new ArrayList<>();
     public final Map<NamespacedKey, DATA_Recipe> by_key = new HashMap<>();
 
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: LOAD
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-
     public void load() {
         for (NamespacedKey key : registered) Bukkit.removeRecipe(key);
         for (NamespacedKey key : registered_mixes) Bukkit.getPotionBrewer().removePotionMix(key);
@@ -457,10 +453,6 @@ public class MANAGER_Recipe implements Listener {
             return;
         }
     }
-
-    /// TODO: ----------------------------------------------------------------------------------------------------------
-    /// TODO: ITEMS
-    /// TODO: ----------------------------------------------------------------------------------------------------------
 
     // resolved on use, so load order between plugins' items and recipes doesn't matter
     public DATA_Item find_item(DATA_Recipe_ref ref) {

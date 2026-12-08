@@ -1,0 +1,36 @@
+# Dialogue layout
+#
+#   ┌────────────────────────────────────────┐
+#   │ title                                  │
+#   │ body                                   │
+#   │ inputs                                 │
+#   │ buttons / dynamic-buttons  (columns)   │
+#   │ exit-button                            │
+#   └────────────────────────────────────────┘
+
+dialogue:
+  title: "<dark_gray>[ <gold><b>Select Sound</b> <dark_gray>]" # Dialogue title
+  placeholder-name: "<dark_gray>[<gray>Select Sound<dark_gray>]" # Display name for the `%previous-dialogue-name%` placeholder
+  type: "multi_action" # notice | confirmation | multi_action
+  can-close-escape: true # Allow closing with Escape
+  after-action: "none" # close | none | Whether the dialogue closes after a button is clicked
+  columns: 4 # Preview button + sound name, twice per row
+
+inputs:
+  search:
+    type: "text" # bool | single_option | text | number_range
+    label: "<gray>Search"
+    width: 300
+    max-length: 50
+
+dynamic-buttons:
+  sounds:
+    type: "music-sound-picker" # Registered dynamic handler that builds the buttons
+
+exit-button:
+  label: "<dark_gray>Back"
+  tooltip: "<gray>Back to the editor."
+  width: 150
+  actions:
+    LEFT_CLICK:
+      - "[SPECIAL] dialog-back"

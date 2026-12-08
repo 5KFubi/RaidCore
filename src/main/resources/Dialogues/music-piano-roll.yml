@@ -1,0 +1,39 @@
+# Dialogue layout
+#
+#   ┌────────────────────────────────────────┐
+#   │ title                                  │
+#   │ body                                   │
+#   │ inputs                                 │
+#   │ buttons / dynamic-buttons  (columns)   │
+#   │ exit-button                            │
+#   └────────────────────────────────────────┘
+
+dialogue:
+  title: "<dark_gray>[ <gold><b>Piano Roll</b> <dark_gray>| <white>%music-name% <dark_gray>| <white>%roll-track% <dark_gray>]" # Dialogue title
+  placeholder-name: "<dark_gray>[<gray>Piano Roll<dark_gray>]" # Display name for the `%previous-dialogue-name%` placeholder
+  type: "multi_action" # notice | confirmation | multi_action
+  can-close-escape: true # Allow closing with Escape
+  after-action: "none" # close | none | Whether the dialogue closes after a button is clicked
+  columns: 19 # Same grid as the editor toolbar: 1 + 2 wide + 16 steps
+
+inputs:
+  roll_volume:
+    type: "number_range" # bool | single_option | text | number_range
+    label: "<gray>New note volume"
+    min: 0.1
+    max: 1.0
+    step: 0.1
+    initial: 1.0
+    width: 300
+
+dynamic-buttons:
+  roll:
+    type: "music-piano-roll" # Registered dynamic handler that builds the buttons
+
+exit-button:
+  label: "<dark_gray>Back"
+  tooltip: "<gray>Back to the editor."
+  width: 150
+  actions:
+    LEFT_CLICK:
+      - "[SPECIAL] dialog-back"

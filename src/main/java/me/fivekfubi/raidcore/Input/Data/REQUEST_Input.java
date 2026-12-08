@@ -8,13 +8,15 @@ import java.util.function.Consumer;
 
 public class REQUEST_Input {
 
-    public String source; // "chat" / "dialogue"
+    public static final String SOURCE_CHAT     = "chat";
+    public static final String SOURCE_DIALOGUE = "dialogue";
+
+    public String source;
     public String plugin_name;
     public Player player;
     public HOLDER holder;
     public Consumer<Map<String, Object>> callback;
 
-    // chat
     public String message_path;
     public String title;
     public String subtitle;
@@ -22,7 +24,6 @@ public class REQUEST_Input {
     public Long stay;
     public Long fade_out;
 
-    // dialogue
     public String dialogue_path;
     public Map<String, Object> prefill;
 
