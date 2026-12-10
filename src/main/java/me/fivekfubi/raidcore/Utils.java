@@ -24,6 +24,7 @@ import org.bukkit.util.Vector;
 import org.bukkit.util.io.BukkitObjectInputStream;
 import org.bukkit.util.io.BukkitObjectOutputStream;
 import net.kyori.adventure.sound.Sound;
+import org.bukkit.inventory.EquipmentSlotGroup;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -255,8 +256,7 @@ public class Utils {
     public AttributeModifier get_attribute_modifier(String value, String info, AttributeModifier.Operation operation, double amount){
         if (value == null) return null;
 
-        String key = value + ":" + operation.name();
-        UUID uuid = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+        String key = (value + "_" + operation.name()).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_");
 
         //try{
         //    return new AttributeModifier(
@@ -268,10 +268,10 @@ public class Utils {
 
         try{
             return new AttributeModifier(
-                    uuid,
-                    value,
+                    new NamespacedKey(CORE, key),
                     amount,
-                    operation
+                    operation,
+                    EquipmentSlotGroup.ANY
             );
         }catch (Throwable t){
             utils.error_message("<white>Info: " + info, t);

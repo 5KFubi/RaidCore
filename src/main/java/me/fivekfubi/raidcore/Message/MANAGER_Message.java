@@ -41,6 +41,21 @@ public class MANAGER_Message {
         holder_data.set(NKEY.message_plugin.getKey(), plugin_name);
         entity.sendMessage(m_placeholder.replace_placeholders_component(message, holder_data));
     }
+    public void send_actionbar(String plugin_name, String path, Player player, HOLDER holder_data){
+        if (player == null) return;
+        if (path == null) return;
+        List<String> message = get_message(plugin_name, path);
+        if (message == null) return;
+        if (holder_data == null) holder_data = new HOLDER();
+        holder_data.set(NKEY.message_plugin.getKey(), plugin_name);
+        player.sendActionBar(m_placeholder.replace_placeholders_component(message, holder_data));
+    }
+    public void send_actionbar(Player player, String text, HOLDER holder_data){
+        if (player == null) return;
+        if (text == null) return;
+        if (holder_data == null) holder_data = new HOLDER();
+        player.sendActionBar(m_placeholder.replace_placeholders_component(text, holder_data));
+    }
     public void load_messages(JavaPlugin plugin){
         load_messages(plugin.getName());
     }

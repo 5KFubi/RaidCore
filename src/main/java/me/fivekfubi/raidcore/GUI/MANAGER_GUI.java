@@ -1,10 +1,17 @@
 package me.fivekfubi.raidcore.GUI;
 
+import me.fivekfubi.raidcore.Dialogue.Data.DATA_Dialogue;
+import me.fivekfubi.raidcore.Input.Data.REQUEST_Input;
+import me.fivekfubi.raidcore.Input.MANAGER_Input;
+import me.fivekfubi.raidcore.Recipe.Data.DATA_Recipe_ingredient;
+import me.fivekfubi.raidcore.Recipe.Data.DATA_Recipe_view;
+import me.fivekfubi.raidcore.EVENT_TYPE;
 import me.fivekfubi.raidcore.Holder.HOLDER;
 import me.fivekfubi.raidcore.GUI.Data.*;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action_Condition;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action_State;
+import me.fivekfubi.raidcore.Item.Data.DATA_Item;
 import me.fivekfubi.raidcore.Music.Data.DATA_Music;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -25,6 +32,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -101,6 +110,632 @@ public class MANAGER_GUI implements Listener {
     }
 
     public void register_default(){
+        register_item_type("admin-gui-list",
+                (
+                        player,
+                        group_id,
+                        page_id,
+                        data,
+                        extra_data,
+                        placed,
+                        slots_size,
+                        inventory,
+                        g_inventory,
+                        global_holder,
+                        item_holder
+                ) -> {
+                    int gui_index = placed - data.start_index;
+                    if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+                    int slot = data.slots.get(gui_index);
+
+                    List<String[]> entries = new ArrayList<>(); // {plugin, path}
+                    for (Map.Entry<String, Map<String, DATA_GUI>> plugin_entry : m_gui_loader.guis.entrySet()) {
+                        for (String path : plugin_entry.getValue().keySet()) {
+                            entries.add(new String[]{plugin_entry.getKey(), path});
+                        }
+                    }
+                    entries.sort(Comparator.comparing((String[] e) -> e[0]).thenComparing(e -> e[1]));
+
+                    Boolean first_time = g_inventory.first_time.get(group_id);
+                    boolean render = first_time == null || first_time;
+
+                    if (placed >= entries.size()) {
+                        if (render) inventory.setItem(slot, null);
+                        item_holder.set(NKEY.admin_gui_id.getKey(), "");
+                        g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                        return true;
+                    }
+
+                    g_inventory.any_item_handled_this_page.put(group_id, true);
+
+                    String[] entry = entries.get(placed);
+                    String path = entry[1];
+                    DATA_GUI gui = m_gui_loader.guis.get(entry[0]).get(path);
+
+                    String file_name = path.substring(path.lastIndexOf('/') + 1);
+                    if (file_name.endsWith(".yml")) file_name = file_name.substring(0, file_name.length() - 4);
+
+                    item_holder.set(NKEY.admin_gui_id.getKey(), file_name);
+                    item_holder.set(NKEY.admin_gui_plugin.getKey(), entry[0]);
+                    item_holder.set(NKEY.admin_gui_path.getKey(), path);
+                    item_holder.set(NKEY.admin_gui_size.getKey(), gui == null ? 0 : gui.size);
+                    item_holder.set(NKEY.admin_gui_groups.getKey(), gui == null || gui.item_groups == null ? 0 : gui.item_groups.size());
+
+                    GUI_Item entry_variation = data.variations != null ? data.variations.get("gui-item") : null;
+                    GUI_Item entry_data = entry_variation != null && entry_variation.item != null ? entry_variation : data;
+
+                    if (render) {
+                        inventory.setItem(slot, update_item_meta(
+                                entry_data.item,
+                                entry_data.model_data,
+                                entry_data.amount,
+                                entry_data.name,
+                                entry_data.lore,
+                                item_holder
+                        ));
+                    }
+
+                    g_inventory.cache_item(slot, group_id, page_id, entry_data, item_holder);
+                    return true;
+                },
+                true
+        );
+
+        register_item_type("admin-placeholder-list",
+                (
+                        player,
+                        group_id,
+                        page_id,
+                        data,
+                        extra_data,
+                        placed,
+                        slots_size,
+                        inventory,
+                        g_inventory,
+                        global_holder,
+                        item_holder
+                ) -> {
+                    int gui_index = placed - data.start_index;
+                    if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+                    int slot = data.slots.get(gui_index);
+
+                    List<String[]> entries = new ArrayList<>(); // {name, type, bound}
+                    for (String key : m_placeholder.PLACEHOLDER_HANDLERS.keySet()) {
+                        String name = key.replace("%", "");
+                        entries.add(new String[]{name, "Normal", m_placeholder.is_holder_bound(name) ? "Yes" : "No"});
+                    }
+                    for (String key : m_placeholder.PREFIX_HANDLERS.keySet()) {
+                        entries.add(new String[]{key.replace("%", ""), "Prefix", "No"});
+                    }
+                    entries.sort(Comparator.comparing((String[] e) -> e[0]));
+
+                    Boolean first_time = g_inventory.first_time.get(group_id);
+                    boolean render = first_time == null || first_time;
+
+                    if (placed >= entries.size()) {
+                        if (render) inventory.setItem(slot, null);
+                        item_holder.set(NKEY.admin_placeholder_id.getKey(), "");
+                        g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                        return true;
+                    }
+
+                    g_inventory.any_item_handled_this_page.put(group_id, true);
+
+                    String[] entry = entries.get(placed);
+                    item_holder.set(NKEY.admin_placeholder_id.getKey(), entry[0]);
+                    item_holder.set(NKEY.admin_placeholder_type.getKey(), entry[1]);
+                    item_holder.set(NKEY.admin_placeholder_bound.getKey(), entry[2]);
+
+                    GUI_Item entry_variation = data.variations != null ? data.variations.get("placeholder-entry") : null;
+                    GUI_Item entry_data = entry_variation != null && entry_variation.item != null ? entry_variation : data;
+
+                    if (render) {
+                        inventory.setItem(slot, update_item_meta(
+                                entry_data.item,
+                                entry_data.model_data,
+                                entry_data.amount,
+                                entry_data.name,
+                                entry_data.lore,
+                                item_holder
+                        ));
+                    }
+
+                    g_inventory.cache_item(slot, group_id, page_id, entry_data, item_holder);
+                    return true;
+                },
+                true
+        );
+
+        List<String> admin_event_names = new ArrayList<>();
+        for (Field field : EVENT_TYPE.class.getFields()) {
+            if (!Modifier.isStatic(field.getModifiers()) || field.getType() != String.class) continue;
+            try {
+                admin_event_names.add((String) field.get(null));
+            } catch (Throwable ignored) {}
+        }
+        Collections.sort(admin_event_names);
+
+        register_item_type("admin-item-list",
+                (
+                        player,
+                        group_id,
+                        page_id,
+                        data,
+                        extra_data,
+                        placed,
+                        slots_size,
+                        inventory,
+                        g_inventory,
+                        global_holder,
+                        item_holder
+                ) -> {
+                    int gui_index = placed - data.start_index;
+                    if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+                    int slot = data.slots.get(gui_index);
+
+                    List<String[]> entries = new ArrayList<>(); // {plugin, path}
+                    for (Map.Entry<String, Map<String, DATA_Item>> plugin_entry : m_item.item_cache.entrySet()) {
+                        for (String path : plugin_entry.getValue().keySet()) {
+                            entries.add(new String[]{plugin_entry.getKey(), path});
+                        }
+                    }
+                    entries.sort(Comparator.comparing((String[] e) -> e[0]).thenComparing(e -> e[1]));
+
+                    Boolean first_time = g_inventory.first_time.get(group_id);
+                    boolean render = first_time == null || first_time;
+
+                    if (placed >= entries.size()) {
+                        if (render) inventory.setItem(slot, null);
+                        item_holder.set(NKEY.admin_item_id.getKey(), "");
+                        g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                        return true;
+                    }
+
+                    g_inventory.any_item_handled_this_page.put(group_id, true);
+
+                    String[] entry = entries.get(placed);
+                    String path = entry[1];
+                    DATA_Item item_data = m_item.item_cache.get(entry[0]).get(path);
+
+                    String file_name = path.substring(path.lastIndexOf('/') + 1);
+                    if (file_name.endsWith(".yml")) file_name = file_name.substring(0, file_name.length() - 4);
+
+                    item_holder.set(NKEY.admin_item_id.getKey(), file_name);
+                    item_holder.set(NKEY.admin_item_plugin.getKey(), entry[0]);
+                    item_holder.set(NKEY.admin_item_path.getKey(), path);
+                    item_holder.set(NKEY.admin_item_material.getKey(), item_data == null || item_data.original == null ? "none" : item_data.original.getType().name());
+                    item_holder.set(NKEY.admin_item_amount.getKey(), item_data == null ? 0 : item_data.item_amount);
+
+                    GUI_Item entry_variation = data.variations != null ? data.variations.get("item-entry") : null;
+                    GUI_Item entry_data = entry_variation != null && entry_variation.item != null ? entry_variation : data;
+
+                    if (render) {
+                        ItemStack shown = null;
+                        if (item_data != null && item_data.original != null) {
+                            try {
+                                shown = item_data.create(item_holder);
+                                ItemMeta shown_meta = shown.getItemMeta();
+                                if (shown_meta != null) {
+                                    List<Component> shown_lore = shown_meta.lore() != null ? new ArrayList<>(shown_meta.lore()) : new ArrayList<>();
+                                    if (entry_data.lore != null && !entry_data.lore.isEmpty()) {
+                                        shown_lore.addAll(m_placeholder.replace_placeholders_list_component(entry_data.lore, item_holder));
+                                    }
+                                    shown_meta.lore(shown_lore);
+                                    shown.setItemMeta(shown_meta);
+                                }
+                            } catch (Throwable t) {
+                                utils.error_message("<red>admin-item-list failed to build item <yellow>" + path + "<red>> " + t, t);
+                                shown = null;
+                            }
+                        }
+                        if (shown == null) {
+                            shown = update_item_meta(
+                                    entry_data.item,
+                                    entry_data.model_data,
+                                    entry_data.amount,
+                                    entry_data.name,
+                                    entry_data.lore,
+                                    item_holder
+                            );
+                        }
+                        inventory.setItem(slot, shown);
+                    }
+
+                    g_inventory.cache_item(slot, group_id, page_id, entry_data, item_holder);
+                    return true;
+                },
+                true
+        );
+
+        register_item_type("item-browser-header", (
+                player, group_id, page_id, data, extra_data, placed, slots_size, inventory, g_inventory, global_holder, item_holder
+        ) -> {
+            int gui_index = placed - data.start_index;
+            if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+            int slot = data.slots.get(gui_index);
+
+            String browse_path = browser_get(global_holder, BROWSER_PATH);
+            String browse_search = browser_get(global_holder, BROWSER_SEARCH);
+            String shown_path = mini_message.escapeTags(browse_path.isEmpty() ? "Root" : browse_path);
+            String shown_search = mini_message.escapeTags(browse_search.isEmpty() ? "None" : browse_search);
+
+            String title_name = data.name == null ? null : data.name.replace("%browser-path%", shown_path).replace("%browser-search%", shown_search);
+            List<String> title_lore = new ArrayList<>();
+            for (String line : data.lore) {
+                title_lore.add(line.replace("%browser-path%", shown_path).replace("%browser-search%", shown_search));
+            }
+
+            inventory.setItem(slot, update_item_meta(data.item, data.model_data, data.amount, title_name, title_lore, item_holder));
+            g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+            return true;
+        });
+
+        register_item_type("item-browser-recipe", (
+                player, group_id, page_id, data, extra_data, placed, slots_size, inventory, g_inventory, global_holder, item_holder
+        ) -> {
+            int gui_index = placed - data.start_index;
+            if (gui_index < 0 || gui_index >= data.slots.size() || gui_index > 8) return false;
+            int slot = data.slots.get(gui_index);
+
+            Boolean first_time = g_inventory.first_time.get(group_id);
+            boolean render = first_time == null || first_time;
+
+            ItemStack shown = null;
+            String ingredient_plugin = "";
+            String ingredient_path = "";
+
+            List<DATA_Recipe_view> views = browser_views(g_inventory, global_holder);
+            if (!views.isEmpty()) {
+                DATA_Recipe_view view = views.get(browser_recipe_index(global_holder, views.size()));
+                String key = view.keys[gui_index];
+                DATA_Recipe_ingredient ingredient = key == null ? null : view.recipe.ingredients.get(key);
+                if (ingredient != null && !ingredient.air && ingredient.ref != null) {
+                    if (ingredient.ref.plugin_name != null && ingredient.ref.path != null) {
+                        ingredient_plugin = ingredient.ref.plugin_name;
+                        ingredient_path = ingredient.ref.path;
+                    }
+
+                    if (render) {
+                        List<ItemStack> created = m_recipe.create_items(ingredient.ref, 1, new HOLDER());
+                        if (!created.isEmpty()) {
+                            shown = created.getFirst();
+                            shown.setAmount(Math.max(1, Math.min(shown.getMaxStackSize(), ingredient.amount)));
+
+                            if (!ingredient_path.isEmpty() && !m_recipe.find_views(ingredient_plugin, ingredient_path).isEmpty()) {
+                                ItemMeta ingredient_meta = shown.getItemMeta();
+                                if (ingredient_meta != null) {
+                                    List<Component> ingredient_lore = ingredient_meta.lore() != null ? new ArrayList<>(ingredient_meta.lore()) : new ArrayList<>();
+                                    ingredient_lore.add(Component.empty());
+                                    ingredient_lore.add(mini_message.deserialize("<!i><dark_gray>Click → show recipe"));
+                                    ingredient_meta.lore(ingredient_lore);
+                                    shown.setItemMeta(ingredient_meta);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (render) inventory.setItem(slot, shown);
+
+            item_holder.set(BROWSER_R_ING_PLUGIN, ingredient_plugin);
+            item_holder.set(BROWSER_R_ING_PATH, ingredient_path);
+            g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+            return true;
+        });
+
+        register_item_type("item-browser-recipe-list",
+                (
+                        player, group_id, page_id, data, extra_data, placed, slots_size, inventory, g_inventory, global_holder, item_holder
+                ) -> {
+                    int gui_index = placed - data.start_index;
+                    if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+                    int slot = data.slots.get(gui_index);
+
+                    Boolean first_time = g_inventory.first_time.get(group_id);
+                    boolean render = first_time == null || first_time;
+
+                    List<DATA_Recipe_view> views = browser_views(g_inventory, global_holder);
+
+                    if (placed >= views.size()) {
+                        if (render) inventory.setItem(slot, g_inventory.gui_data.empty_slot_item);
+                        item_holder.set(BROWSER_R_SELECT, "");
+                        g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                        return true;
+                    }
+
+                    g_inventory.any_item_handled_this_page.put(group_id, true);
+                    item_holder.set(BROWSER_R_SELECT, placed);
+
+                    if (render) {
+                        DATA_Recipe_view view = views.get(placed);
+                        boolean selected = placed == browser_recipe_index(global_holder, views.size());
+                        String station_id = view.station.toLowerCase(Locale.ROOT).replace(' ', '-');
+
+                        GUI_Item entry_variation = data.variations != null ? data.variations.get(station_id) : null;
+                        if (entry_variation == null && data.variations != null) entry_variation = data.variations.get("default");
+                        GUI_Item entry_data = entry_variation != null && entry_variation.item != null ? entry_variation : data;
+
+                        String state = "<gray>" + view.role + " <dark_gray>• " + (selected ? "<green>Currently shown" : "<yellow>Click to show");
+                        List<String> entry_lore = new ArrayList<>();
+                        for (String line : entry_data.lore) entry_lore.add(browser_fill(line, placed + 1, view.station, state));
+
+                        ItemStack shown = update_item_meta(
+                                entry_data.item,
+                                entry_data.model_data,
+                                entry_data.amount,
+                                browser_fill(entry_data.name, placed + 1, view.station, state),
+                                entry_lore,
+                                item_holder
+                        );
+                        if (selected) {
+                            ItemMeta shown_meta = shown.getItemMeta();
+                            if (shown_meta != null) {
+                                shown_meta.setEnchantmentGlintOverride(true);
+                                shown.setItemMeta(shown_meta);
+                            }
+                        }
+                        inventory.setItem(slot, shown);
+                    }
+
+                    g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                    return true;
+                },
+                true
+        );
+
+        register_item_type("item-browser-result", (
+                player, group_id, page_id, data, extra_data, placed, slots_size, inventory, g_inventory, global_holder, item_holder
+        ) -> {
+            int gui_index = placed - data.start_index;
+            if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+            int slot = data.slots.get(gui_index);
+
+            Boolean first_time = g_inventory.first_time.get(group_id);
+            boolean render = first_time == null || first_time;
+
+            if (render) {
+                ItemStack shown = null;
+                String recipe_plugin = browser_get(global_holder, BROWSER_R_PLUGIN);
+                String recipe_path = browser_get(global_holder, BROWSER_R_PATH);
+                List<DATA_Recipe_view> views = browser_views(g_inventory, global_holder);
+                if (!views.isEmpty()) {
+                    int index = browser_recipe_index(global_holder, views.size());
+                    DATA_Recipe_view view = views.get(index);
+                    shown = m_recipe.view_result_item(view, recipe_plugin, recipe_path);
+
+                    ItemMeta result_meta = shown == null ? null : shown.getItemMeta();
+                    if (result_meta != null) {
+                        List<Component> result_lore = result_meta.lore() != null ? new ArrayList<>(result_meta.lore()) : new ArrayList<>();
+                        result_lore.add(Component.empty());
+                        result_lore.add(mini_message.deserialize("<!i><gray>Type: <yellow>" + view.role));
+                        result_lore.add(mini_message.deserialize("<!i><gray>Station: <yellow>" + view.station));
+                        result_lore.add(mini_message.deserialize("<!i><gray>Recipe: <yellow>" + (index + 1) + "<gray>/<yellow>" + views.size()));
+                        if (views.size() > 1) {
+                            result_lore.add(mini_message.deserialize("<!i><dark_gray>Left click → next, right click → previous"));
+                        }
+                        result_meta.lore(result_lore);
+                        shown.setItemMeta(result_meta);
+                    }
+                }
+                inventory.setItem(slot, shown);
+            }
+
+            g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+            return true;
+        });
+
+        register_item_type("item-browser-list",
+                (
+                        player,
+                        group_id,
+                        page_id,
+                        data,
+                        extra_data,
+                        placed,
+                        slots_size,
+                        inventory,
+                        g_inventory,
+                        global_holder,
+                        item_holder
+                ) -> {
+                    int gui_index = placed - data.start_index;
+                    if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+                    int slot = data.slots.get(gui_index);
+
+                    Boolean first_time = g_inventory.first_time.get(group_id);
+                    boolean render = first_time == null || first_time;
+
+                    List<String[]> entries = g_inventory.browser_entries;
+                    if (entries == null || (render && gui_index == 0)) {
+                        entries = browser_entries(global_holder);
+                        g_inventory.browser_entries = entries;
+                    }
+
+                    if (placed >= entries.size()) {
+                        if (render) inventory.setItem(slot, null);
+                        item_holder.set(NKEY.admin_item_id.getKey(), "");
+                        g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                        return true;
+                    }
+
+                    g_inventory.any_item_handled_this_page.put(group_id, true);
+
+                    String[] entry = entries.get(placed);
+                    boolean is_folder = entry[0].equals("folder");
+                    DATA_Item item_data = null;
+                    if (!is_folder) {
+                        Map<String, DATA_Item> plugin_items = m_item.item_cache.get(entry[1]);
+                        item_data = plugin_items == null ? null : plugin_items.get(entry[2]);
+                    }
+
+                    item_holder.set(NKEY.admin_item_id.getKey(), entry[3]);
+                    item_holder.set(NKEY.admin_item_plugin.getKey(), entry[1]);
+                    item_holder.set(NKEY.admin_item_path.getKey(), entry[2]);
+                    item_holder.set(NKEY.admin_item_material.getKey(), item_data == null || item_data.original == null ? "none" : item_data.original.getType().name());
+                    item_holder.set(NKEY.admin_item_amount.getKey(), item_data == null ? 0 : item_data.item_amount);
+
+                    GUI_Item entry_variation = data.variations != null ? data.variations.get(is_folder ? "folder-entry" : "item-entry") : null;
+                    GUI_Item entry_data = entry_variation != null && entry_variation.item != null ? entry_variation : data;
+
+                    if (render) {
+                        ItemStack shown = null;
+                        if (item_data != null && item_data.original != null) {
+                            try {
+                                shown = item_data.create(item_holder);
+                                ItemMeta shown_meta = shown.getItemMeta();
+                                if (shown_meta != null) {
+                                    List<Component> shown_lore = shown_meta.lore() != null ? new ArrayList<>(shown_meta.lore()) : new ArrayList<>();
+                                    if (entry_data.lore != null && !entry_data.lore.isEmpty()) {
+                                        shown_lore.addAll(m_placeholder.replace_placeholders_list_component(entry_data.lore, item_holder));
+                                    }
+                                    shown_meta.lore(shown_lore);
+                                    shown.setItemMeta(shown_meta);
+                                }
+                            } catch (Throwable t) {
+                                utils.error_message("<red>item-browser-list failed to build item <yellow>" + entry[2] + "<red>> " + t, t);
+                                shown = null;
+                            }
+                        }
+                        if (shown == null) {
+                            shown = update_item_meta(
+                                    entry_data.item,
+                                    entry_data.model_data,
+                                    entry_data.amount,
+                                    entry_data.name,
+                                    entry_data.lore,
+                                    item_holder
+                            );
+                        }
+                        inventory.setItem(slot, shown);
+                    }
+
+                    g_inventory.cache_item(slot, group_id, page_id, entry_data, item_holder);
+                    return true;
+                },
+                true
+        );
+
+        register_item_type("admin-event-list",
+                (
+                        player,
+                        group_id,
+                        page_id,
+                        data,
+                        extra_data,
+                        placed,
+                        slots_size,
+                        inventory,
+                        g_inventory,
+                        global_holder,
+                        item_holder
+                ) -> {
+                    int gui_index = placed - data.start_index;
+                    if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+                    int slot = data.slots.get(gui_index);
+
+                    Boolean first_time = g_inventory.first_time.get(group_id);
+                    boolean render = first_time == null || first_time;
+
+                    if (placed >= admin_event_names.size()) {
+                        if (render) inventory.setItem(slot, null);
+                        item_holder.set(NKEY.admin_event_id.getKey(), "");
+                        g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                        return true;
+                    }
+
+                    g_inventory.any_item_handled_this_page.put(group_id, true);
+
+                    item_holder.set(NKEY.admin_event_id.getKey(), admin_event_names.get(placed));
+
+                    GUI_Item entry_variation = data.variations != null ? data.variations.get("event-entry") : null;
+                    GUI_Item entry_data = entry_variation != null && entry_variation.item != null ? entry_variation : data;
+
+                    if (render) {
+                        inventory.setItem(slot, update_item_meta(
+                                entry_data.item,
+                                entry_data.model_data,
+                                entry_data.amount,
+                                entry_data.name,
+                                entry_data.lore,
+                                item_holder
+                        ));
+                    }
+
+                    g_inventory.cache_item(slot, group_id, page_id, entry_data, item_holder);
+                    return true;
+                },
+                true
+        );
+
+        register_item_type("admin-dialogue-list",
+                (
+                        player,
+                        group_id,
+                        page_id,
+                        data,
+                        extra_data,
+                        placed,
+                        slots_size,
+                        inventory,
+                        g_inventory,
+                        global_holder,
+                        item_holder
+                ) -> {
+                    int gui_index = placed - data.start_index;
+                    if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+                    int slot = data.slots.get(gui_index);
+
+                    List<String[]> entries = new ArrayList<>(); // {plugin, path}
+                    for (Map.Entry<String, Map<String, DATA_Dialogue>> plugin_entry : m_dialogue_loader.dialogues.entrySet()) {
+                        for (String path : plugin_entry.getValue().keySet()) {
+                            entries.add(new String[]{plugin_entry.getKey(), path});
+                        }
+                    }
+                    entries.sort(Comparator.comparing((String[] e) -> e[0]).thenComparing(e -> e[1]));
+
+                    Boolean first_time = g_inventory.first_time.get(group_id);
+                    boolean render = first_time == null || first_time;
+
+                    if (placed >= entries.size()) {
+                        if (render) inventory.setItem(slot, null);
+                        item_holder.set(NKEY.admin_dialogue_id.getKey(), "");
+                        g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+                        return true;
+                    }
+
+                    g_inventory.any_item_handled_this_page.put(group_id, true);
+
+                    String[] entry = entries.get(placed);
+                    String path = entry[1];
+
+                    String file_name = path.substring(path.lastIndexOf('/') + 1);
+                    if (file_name.endsWith(".yml")) file_name = file_name.substring(0, file_name.length() - 4);
+
+                    item_holder.set(NKEY.admin_dialogue_id.getKey(), file_name);
+                    item_holder.set(NKEY.admin_dialogue_plugin.getKey(), entry[0]);
+                    item_holder.set(NKEY.admin_dialogue_path.getKey(), path);
+
+                    GUI_Item entry_variation = data.variations != null ? data.variations.get("dialogue-item") : null;
+                    GUI_Item entry_data = entry_variation != null && entry_variation.item != null ? entry_variation : data;
+
+                    if (render) {
+                        inventory.setItem(slot, update_item_meta(
+                                entry_data.item,
+                                entry_data.model_data,
+                                entry_data.amount,
+                                entry_data.name,
+                                entry_data.lore,
+                                item_holder
+                        ));
+                    }
+
+                    g_inventory.cache_item(slot, group_id, page_id, entry_data, item_holder);
+                    return true;
+                },
+                true
+        );
+
         register_item_type("storage",
                 (
                         player,
@@ -348,6 +983,227 @@ public class MANAGER_GUI implements Listener {
                 }
             }
         }
+    }
+
+    // ITEM BROWSER ----------------------------------------------------------------------------------------------
+    public static final String BROWSER_PATH     = "browser-path";
+    public static final String BROWSER_SEARCH   = "browser-search";
+    public static final String BROWSER_R_PLUGIN = "browser-recipe-plugin";
+    public static final String BROWSER_R_PATH   = "browser-recipe-path";
+    public static final String BROWSER_R_INDEX  = "browser-recipe-index";
+    public static final String BROWSER_R_SELECT = "browser-recipe-select";
+    public static final String BROWSER_R_ING_PLUGIN = "browser-ingredient-plugin";
+    public static final String BROWSER_R_ING_PATH   = "browser-ingredient-path";
+
+    public String browser_get(HOLDER holder, String key) {
+        if (holder == null) return "";
+        Object value = holder.get_data().get(key);
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    // entry = { type (folder | item), plugin, path, name }
+    public List<String[]> browser_entries(HOLDER holder) {
+        String browse = browser_get(holder, BROWSER_PATH);
+        String search = browser_get(holder, BROWSER_SEARCH).toLowerCase(Locale.ROOT);
+
+        String plugin_filter = null;
+        String prefix = "";
+        if (!browse.isEmpty()) {
+            int slash = browse.indexOf('/');
+            plugin_filter = slash == -1 ? browse : browse.substring(0, slash);
+            prefix = slash == -1 ? "" : browse.substring(slash + 1) + "/";
+        }
+
+        List<String[]> folders = new ArrayList<>();
+        List<String[]> items = new ArrayList<>();
+        Set<String> folder_names = new TreeSet<>();
+
+        for (Map.Entry<String, Map<String, DATA_Item>> plugin_entry : m_item.item_cache.entrySet()) {
+            String plugin = plugin_entry.getKey();
+            if (plugin_filter != null && !plugin.equals(plugin_filter)) continue;
+
+            if (plugin_filter == null && search.isEmpty()) {
+                folders.add(new String[]{"folder", plugin, plugin, plugin});
+                continue;
+            }
+
+            for (String path : plugin_entry.getValue().keySet()) {
+                if (!path.startsWith(prefix)) continue;
+                String rest = path.substring(prefix.length());
+                int slash = rest.indexOf('/');
+
+                String file_name = path.substring(path.lastIndexOf('/') + 1);
+                if (file_name.endsWith(".yml")) file_name = file_name.substring(0, file_name.length() - 4);
+
+                if (!search.isEmpty()) {
+                    if (browser_matches(search, plugin_entry.getValue().get(path), path, file_name)) items.add(new String[]{"item", plugin, path, file_name});
+                } else if (slash == -1) {
+                    items.add(new String[]{"item", plugin, path, file_name});
+                } else {
+                    folder_names.add(rest.substring(0, slash));
+                }
+            }
+        }
+
+        for (String folder_name : folder_names) {
+            folders.add(new String[]{"folder", plugin_filter, plugin_filter + "/" + prefix + folder_name, folder_name});
+        }
+        folders.sort(Comparator.comparing((String[] e) -> e[3]));
+        items.sort(Comparator.comparing((String[] e) -> e[1]).thenComparing(e -> e[2]));
+
+        List<String[]> entries = new ArrayList<>(folders);
+        entries.addAll(items);
+        return entries;
+    }
+
+    public List<DATA_Recipe_view> browser_views(GUI_Inventory g_inventory, HOLDER holder) {
+        if (g_inventory.browser_views == null) {
+            g_inventory.browser_views = m_recipe.find_views(browser_get(holder, BROWSER_R_PLUGIN), browser_get(holder, BROWSER_R_PATH));
+        }
+        return g_inventory.browser_views;
+    }
+
+    public boolean browser_matches(String search, DATA_Item item_data, String path, String file_name) {
+        StringBuilder haystack = new StringBuilder(path).append(' ').append(file_name);
+        if (item_data != null) {
+            if (item_data.name != null) haystack.append(' ').append(item_data.name.replaceAll("<[^>]*>", ""));
+            if (item_data.original != null) haystack.append(' ').append(item_data.original.getType().name());
+        }
+        String text = haystack.toString().toLowerCase(Locale.ROOT).replace('_', ' ').replace('-', ' ');
+        for (String token : search.replace('_', ' ').replace('-', ' ').trim().split("\\s+")) {
+            if (!token.isEmpty() && !text.contains(token)) return false;
+        }
+        return true;
+    }
+
+    public String browser_fill(String text, int index, String station, String state) {
+        if (text == null) return null;
+        return text.replace("%recipe-index%", String.valueOf(index))
+                .replace("%recipe-station%", station)
+                .replace("%recipe-state%", state);
+    }
+
+    public void browser_recipe_select(Player player) {
+        GUI_Inventory g_inventory = open_guis.get(player);
+        if (g_inventory == null) return;
+
+        HOLDER holder = g_inventory.holder_data;
+        try {
+            holder.set(BROWSER_R_INDEX, Integer.parseInt(browser_get(holder, BROWSER_R_SELECT)));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        g_inventory.first_time.put("recipe-grid", true);
+        g_inventory.first_time.put("recipe-result", true);
+        g_inventory.first_time.put("recipe-list", true);
+    }
+
+    public void browser_recipe_ingredient(Player player) {
+        GUI_Inventory g_inventory = open_guis.get(player);
+        if (g_inventory == null) return;
+
+        HOLDER holder = g_inventory.holder_data;
+        String plugin = browser_get(holder, BROWSER_R_ING_PLUGIN);
+        String path = browser_get(holder, BROWSER_R_ING_PATH);
+        if (plugin.isEmpty() || path.isEmpty()) return;
+        browser_recipe(player, plugin, path);
+    }
+
+    public int browser_recipe_index(HOLDER holder, int size) {
+        if (size <= 0) return 0;
+        try {
+            return Math.floorMod(Integer.parseInt(browser_get(holder, BROWSER_R_INDEX)), size);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    public void browser_open(Player player, String path) {
+        GUI_Inventory g_inventory = open_guis.get(player);
+        if (g_inventory == null) return;
+        g_inventory.holder_data.set(BROWSER_PATH, path);
+        g_inventory.holder_data.set(BROWSER_SEARCH, "");
+        change_page(player, "values", "1", true);
+    }
+
+    public void browser_up(Player player) {
+        GUI_Inventory g_inventory = open_guis.get(player);
+        if (g_inventory == null) return;
+        HOLDER holder = g_inventory.holder_data;
+
+        if (!browser_get(holder, BROWSER_SEARCH).isEmpty()) {
+            holder.set(BROWSER_SEARCH, "");
+        } else {
+            String path = browser_get(holder, BROWSER_PATH);
+            int slash = path.lastIndexOf('/');
+            holder.set(BROWSER_PATH, slash == -1 ? "" : path.substring(0, slash));
+        }
+        change_page(player, "values", "1", true);
+    }
+
+    public void browser_clear(Player player) {
+        GUI_Inventory g_inventory = open_guis.get(player);
+        if (g_inventory == null) return;
+        g_inventory.holder_data.set(BROWSER_SEARCH, "");
+        change_page(player, "values", "1", true);
+    }
+
+    public void browser_search(Player player) {
+        GUI_Inventory g_inventory = open_guis.get(player);
+        if (g_inventory == null) return;
+
+        HOLDER gui_holder = g_inventory.holder_data;
+        String gui_plugin = g_inventory.plugin_name;
+        String gui_path = g_inventory.file_path;
+
+        suppress_history_clear.add(player);
+        m_input.request(REQUEST_Input.of(REQUEST_Input.SOURCE_DIALOGUE)
+                .plugin(CORE_NAME)
+                .player(player)
+                .holder(new HOLDER())
+                .dialogue_path("Dialogues/input-text.yml")
+                .prefill(Map.of(MANAGER_Input.VALUE_KEY, browser_get(gui_holder, BROWSER_SEARCH)))
+                .callback(values -> {
+                    if (!values.containsKey(MANAGER_Input.BUTTON_KEY)) return;
+                    if ("confirm".equals(values.get(MANAGER_Input.BUTTON_KEY))) {
+                        gui_holder.set(BROWSER_SEARCH, String.valueOf(values.getOrDefault(MANAGER_Input.VALUE_KEY, "")).trim());
+                    }
+                    open(gui_plugin, player, gui_path, gui_holder);
+                }));
+    }
+
+    public void browser_recipe(Player player, String plugin, String path) {
+        GUI_Inventory g_inventory = open_guis.get(player);
+        if (g_inventory == null) return;
+
+        if (m_recipe.find_views(plugin, path).isEmpty()) {
+            player.sendMessage(mini_message.deserialize("<dark_gray>[<red><b>ITEMS</b><dark_gray>] <gray>No recipe found for <yellow>" + mini_message.escapeTags(path)));
+            return;
+        }
+
+        HOLDER holder = g_inventory.holder_data;
+        holder.set(BROWSER_R_PLUGIN, plugin);
+        holder.set(BROWSER_R_PATH, path);
+        holder.set(BROWSER_R_INDEX, 0);
+        g_inventory.browser_views = null;
+        g_inventory.player_pages.put("recipe-list", 1);
+        g_inventory.first_time.put("recipe-grid", true);
+        g_inventory.first_time.put("recipe-result", true);
+        g_inventory.first_time.put("recipe-list", true);
+    }
+
+    public void browser_recipe_step(Player player, int step) {
+        GUI_Inventory g_inventory = open_guis.get(player);
+        if (g_inventory == null) return;
+
+        HOLDER holder = g_inventory.holder_data;
+        List<DATA_Recipe_view> views = browser_views(g_inventory, holder);
+        if (views.size() < 2) return;
+
+        holder.set(BROWSER_R_INDEX, browser_recipe_index(holder, views.size()) + step);
+        g_inventory.first_time.put("recipe-grid", true);
+        g_inventory.first_time.put("recipe-result", true);
+        g_inventory.first_time.put("recipe-list", true);
     }
 
     public final Map<Player, Deque<GUI_Inventory>> gui_history = new HashMap<>();

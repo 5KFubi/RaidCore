@@ -36,6 +36,13 @@ public class MANAGER_Config {
             Map.of(List.of("GUIs", "showcase-gui.yml"), false),
             Map.of(List.of("GUIs", "showcase-storage.yml"), false),
             Map.of(List.of("GUIs", "music-list.yml"), false),
+            Map.of(List.of("GUIs", "admin", "dialogue-list.yml"), false),
+            Map.of(List.of("GUIs", "admin", "event-list.yml"), false),
+            Map.of(List.of("GUIs", "admin", "gui-list.yml"), false),
+            Map.of(List.of("GUIs", "admin", "item-list.yml"), false),
+            Map.of(List.of("GUIs", "admin", "placeholder-list.yml"), false),
+            Map.of(List.of("GUIs", "admin", "main-admin.yml"), false),
+
             Map.of(List.of("Dialogues", "music-editor.yml"), false),
             Map.of(List.of("Dialogues", "music-piano-roll.yml"), false),
             Map.of(List.of("Dialogues", "music-sound-picker.yml"), false),
@@ -43,6 +50,7 @@ public class MANAGER_Config {
             Map.of(List.of("Dialogues", "showcase-dynamic.yml"), false),
             Map.of(List.of("Dialogues", "input-text.yml"), false),
             Map.of(List.of("Recipes", "test-recipe.yml"), false),
+            Map.of(List.of("Recipes", "showcase-recipe.yml"), false),
             Map.of(List.of("Music", "midi-files-go-here.txt"), false)
     )));
 

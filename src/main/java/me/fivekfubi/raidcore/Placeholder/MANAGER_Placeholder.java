@@ -465,6 +465,28 @@ public class MANAGER_Placeholder {
         register_placeholder("%input%", (holder) -> String.valueOf(holder.get(NKEY.input.getKey(), Object.class, "null")));
         register_prefix_placeholder("input-", (key, holder) -> holder.get("input-" + key, Object.class, null));
         register_prefix_placeholder("music-", (key, holder) -> holder.get("music-" + key, Object.class, null));
+
+        register_placeholder("%admin-gui-id%", (holder) -> String.valueOf(holder.get(NKEY.admin_gui_id.getKey(), Object.class, "null")));
+        register_placeholder("%admin-gui-plugin%", (holder) -> String.valueOf(holder.get(NKEY.admin_gui_plugin.getKey(), Object.class, "null")));
+        register_placeholder("%admin-gui-path%", (holder) -> String.valueOf(holder.get(NKEY.admin_gui_path.getKey(), Object.class, "null")));
+        register_placeholder("%admin-gui-size%", (holder) -> String.valueOf(holder.get(NKEY.admin_gui_size.getKey(), Object.class, "null")));
+        register_placeholder("%admin-gui-groups%", (holder) -> String.valueOf(holder.get(NKEY.admin_gui_groups.getKey(), Object.class, "null")));
+
+        register_placeholder("%admin-placeholder-id%", (holder) -> String.valueOf(holder.get(NKEY.admin_placeholder_id.getKey(), Object.class, "null")));
+        register_placeholder("%admin-placeholder-type%", (holder) -> String.valueOf(holder.get(NKEY.admin_placeholder_type.getKey(), Object.class, "null")));
+        register_placeholder("%admin-placeholder-bound%", (holder) -> String.valueOf(holder.get(NKEY.admin_placeholder_bound.getKey(), Object.class, "null")));
+
+        register_placeholder("%admin-item-id%", (holder) -> String.valueOf(holder.get(NKEY.admin_item_id.getKey(), Object.class, "null")));
+        register_placeholder("%admin-item-plugin%", (holder) -> String.valueOf(holder.get(NKEY.admin_item_plugin.getKey(), Object.class, "null")));
+        register_placeholder("%admin-item-path%", (holder) -> String.valueOf(holder.get(NKEY.admin_item_path.getKey(), Object.class, "null")));
+        register_placeholder("%admin-item-material%", (holder) -> String.valueOf(holder.get(NKEY.admin_item_material.getKey(), Object.class, "null")));
+        register_placeholder("%admin-item-amount%", (holder) -> String.valueOf(holder.get(NKEY.admin_item_amount.getKey(), Object.class, "null")));
+
+        register_placeholder("%admin-event-id%", (holder) -> String.valueOf(holder.get(NKEY.admin_event_id.getKey(), Object.class, "null")));
+
+        register_placeholder("%admin-dialogue-id%", (holder) -> String.valueOf(holder.get(NKEY.admin_dialogue_id.getKey(), Object.class, "null")));
+        register_placeholder("%admin-dialogue-plugin%", (holder) -> String.valueOf(holder.get(NKEY.admin_dialogue_plugin.getKey(), Object.class, "null")));
+        register_placeholder("%admin-dialogue-path%", (holder) -> String.valueOf(holder.get(NKEY.admin_dialogue_path.getKey(), Object.class, "null")));
         register_placeholder("%entry-name%", (holder) -> String.valueOf(holder.get(NKEY.entry_name.getKey(), Object.class, "null")));
         register_placeholder("%gui-ref%", (holder) -> String.valueOf(holder.get(NKEY.gui_ref.getKey(), Object.class, "null")));
 

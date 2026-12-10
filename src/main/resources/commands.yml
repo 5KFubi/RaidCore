@@ -7,6 +7,7 @@
 commands:
   raidcore:
     permission: "raidcore.use"
+    aliases: ["rc", "rcore"]
     description:
       - "Base RaidCore command."
     messages:
@@ -220,7 +221,12 @@ commands:
           usage:
             - " "
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Music commands"
-            - "<dark_gray>・<gray>music play <song|random> [player] [volume]"
+            - "<dark_gray>・<gray>music [player]"
+            - "<dark_gray>・<gray>music play <song|random> [player] [volume] [now|queue] [loop]"
+            - "<dark_gray>・<gray>music skip [player]"
+            - "<dark_gray>・<gray>music pause [player]"
+            - "<dark_gray>・<gray>music resume [player]"
+            - "<dark_gray>・<gray>music remove <song> [player]"
             - "<dark_gray>・<gray>music playat <song|random> <world> <x> <y> <z> [volume]"
             - "<dark_gray>・<gray>music create <song> [player]"
             - "<dark_gray>・<gray>music import <file.mid> [delay]"
@@ -231,6 +237,22 @@ commands:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Song not found: <yellow>%music-id%"
           no-songs:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>There are no songs yet."
+          skip-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Skipped the current song for <green>%target-name%"
+          pause-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Paused the music for <green>%target-name%"
+          pause-failed:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Nothing to pause for <yellow>%target-name%"
+          resume-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Resumed the music for <green>%target-name%"
+          resume-failed:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Nothing is paused for <yellow>%target-name%"
+          remove-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Removed <yellow>%music-id% <gray>from the queue of <green>%target-name%"
+          not-queued:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red><yellow>%music-id% <red>is not in the queue of <yellow>%target-name%"
+          nothing-playing:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Nothing is playing for <yellow>%target-name%"
           already-exists:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>A song named <yellow>%music-id% <red>already exists."
           target-not-found:

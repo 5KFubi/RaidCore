@@ -67,6 +67,28 @@ public class MANAGER_Key {
     public NamespacedKey gui_ref                = generate( "gui_ref"                );
     public NamespacedKey message_plugin         = generate( "message_plugin"         );
 
+    public NamespacedKey admin_gui_id            = generate( "admin_gui_id"            );
+    public NamespacedKey admin_gui_plugin        = generate( "admin_gui_plugin"        );
+    public NamespacedKey admin_gui_path          = generate( "admin_gui_path"          );
+    public NamespacedKey admin_gui_size          = generate( "admin_gui_size"          );
+    public NamespacedKey admin_gui_groups        = generate( "admin_gui_groups"        );
+
+    public NamespacedKey admin_placeholder_id    = generate( "admin_placeholder_id"    );
+    public NamespacedKey admin_placeholder_type  = generate( "admin_placeholder_type"  );
+    public NamespacedKey admin_placeholder_bound = generate( "admin_placeholder_bound" );
+
+    public NamespacedKey admin_item_id           = generate( "admin_item_id"           );
+    public NamespacedKey admin_item_plugin       = generate( "admin_item_plugin"       );
+    public NamespacedKey admin_item_path         = generate( "admin_item_path"         );
+    public NamespacedKey admin_item_material     = generate( "admin_item_material"     );
+    public NamespacedKey admin_item_amount       = generate( "admin_item_amount"       );
+
+    public NamespacedKey admin_event_id          = generate( "admin_event_id"          );
+
+    public NamespacedKey admin_dialogue_id       = generate( "admin_dialogue_id"       );
+    public NamespacedKey admin_dialogue_plugin   = generate( "admin_dialogue_plugin"   );
+    public NamespacedKey admin_dialogue_path     = generate( "admin_dialogue_path"     );
+
     public NamespacedKey generate(){
         return generate(CORE, UUID.randomUUID().toString());
     }

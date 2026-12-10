@@ -1,4 +1,3 @@
-
 # GUI slot numbers and sizes
 #
 #   0   1   2   3   4   5   6   7   8   |
@@ -34,25 +33,40 @@ empty-slots:
 
 
 groups:
+  header:
+    item-type: "none"
+    slots: [ "4" ]
+    amount: 1
+    material: "JUKEBOX"
+    name: "<gray>Viewing: <yellow>Songs"
+
   music-list:
     settings:
       repeat-last-page: auto
     item-type: "music-list"
-    slots: [ "0-44" ]
+    slots: [ "10-16", "19-25", "28-34" ]
     amount: 1
+    model-data: 499
+    flags:
+      - "HIDE_ATTRIBUTES"
+      - "HIDE_ENCHANTS"
     material: "NOTE_BLOCK"
-    name: "<yellow>%music-name%"
+    name: "<green>%music-name%"
     lore:
-      - "<gray>Delay: <white>%music-delay% ticks"
-      - "<gray>Steps: <white>%music-steps%"
-      - "<gray>Tracks: <white>%music-tracks%"
-      - "<gray>Loop: <white>%music-loop%"
-      - ""
-      - "<green>Left click <gray>to play"
-      - "<gold>Right click <gray>to edit"
+      - "<gray>Delay: <yellow>%music-delay% ticks"
+      - "<gray>Steps: <yellow>%music-steps%"
+      - "<gray>Tracks: <yellow>%music-tracks%"
+      - "<gray>Loop: <yellow>%music-loop%"
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Play now"
+      - "<dark_gray>| <yellow>ꜱɴᴇᴀᴋ ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Queue"
+      - "<dark_gray>| <yellow>ʀɪɢʜᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Edit"
+      - "<dark_gray>┗<st> "
     actions:
       LEFT_CLICK:
-        - "[SPECIAL] music-play %music-id%"
+        - "[SPECIAL] music-play %music-id% now"
+      SNEAK_LEFT_CLICK:
+        - "[SPECIAL] music-play %music-id% queue"
       RIGHT_CLICK:
         - "[SPECIAL] gui-close"
         - "[SPECIAL --d 1] music-edit %music-id%"
@@ -61,13 +75,17 @@ groups:
     1:
       previous:
         item-type: "NONE"
-        slots: [ "45" ]
+        slots: [ "37" ]
         amount: 1
         model-data: 499
         flags:
           - "HIDE_ATTRIBUTES"
         material: "FEATHER"
         name: "<white>Left"
+        lore:
+          - "<dark_gray>┏<st> "
+          - "<dark_gray>| <yellow>ᴄʟɪᴄᴋ<dark_gray> → <gray>Previous page"
+          - "<dark_gray>┗<st> "
         actions:
           LEFT_CLICK:
             - "[SPECIAL] change-page music-list backward"
@@ -77,13 +95,17 @@ groups:
             - "[SPECIAL] change-page music-list 1"
       next:
         item-type: "NONE"
-        slots: [ "53" ]
+        slots: [ "43" ]
         amount: 1
         model-data: 499
         flags:
           - "HIDE_ATTRIBUTES"
         material: "FEATHER"
         name: "<white>Right"
+        lore:
+          - "<dark_gray>┏<st> "
+          - "<dark_gray>| <yellow>ᴄʟɪᴄᴋ<dark_gray> → <gray>Next page"
+          - "<dark_gray>┗<st> "
         actions:
           LEFT_CLICK:
             - "[SPECIAL] change-page music-list forward"
@@ -94,13 +116,17 @@ groups:
 
   close:
     item-type: "NONE"
-    slots: [ "49" ]
+    slots: [ "48-50" ]
     amount: 1
     model-data: 499
     flags:
       - "HIDE_ATTRIBUTES"
     material: "BARRIER"
-    name: "<red>Close"
+    name: "<red>Close GUI"
+    lore:
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Close"
+      - "<dark_gray>┗<st> "
     actions:
       LEFT_CLICK:
         - "[SPECIAL] gui-close"

@@ -4,6 +4,8 @@ import me.fivekfubi.raidcore.GUI.Data.GUI_Inventory;
 import me.fivekfubi.raidcore.GUI.Data.GUI_Item;
 import me.fivekfubi.raidcore.GUI.MANAGER_GUI;
 import me.fivekfubi.raidcore.Holder.HOLDER;
+import me.fivekfubi.raidcore.Music.Data.DATA_Music;
+import me.fivekfubi.raidcore.Music.MANAGER_Music;
 import net.kyori.adventure.sound.Sound;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -305,8 +307,13 @@ public class MANAGER_Executable {
                 if (holder != null) {
                     holder.set(NKEY.player.getKey(), player);
                     if (executable_parts.length > 1) {
-                        String gui_id = executable_parts[1];
-                        m_gui.open(plugin_name, player, gui_id, holder);
+                        String gui_plugin = plugin_name;
+                        String gui_id = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
+                        if (executable_parts.length > 2) {
+                            gui_plugin = gui_id;
+                            gui_id = m_placeholder.replace_placeholders_string(executable_parts[2], holder);
+                        }
+                        m_gui.open(gui_plugin, player, gui_id, holder);
                     }
                 }
             }
@@ -399,12 +406,20 @@ public class MANAGER_Executable {
                 to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
         ) -> {
             if (target instanceof Player player && executable_parts.length > 1) {
-                String path = executable_parts[1];
                 HOLDER h = holder != null ? new HOLDER(new HashMap<>(holder.get_data())) : new HOLDER();
                 h.set(NKEY.player.getKey(), player);
 
+                String dialogue_plugin = plugin_name;
+                String path = m_placeholder.replace_placeholders_string(executable_parts[1], h);
+                int prefill_start = 2;
+                if (executable_parts.length > 2 && !executable_parts[2].contains("=")) {
+                    dialogue_plugin = path;
+                    path = m_placeholder.replace_placeholders_string(executable_parts[2], h);
+                    prefill_start = 3;
+                }
+
                 Map<String, Object> prefill = new HashMap<>();
-                for (int i = 2; i < executable_parts.length; i++) {
+                for (int i = prefill_start; i < executable_parts.length; i++) {
                     String part = executable_parts[i];
                     int eq = part.indexOf('=');
                     if (eq <= 0) continue;
@@ -413,7 +428,121 @@ public class MANAGER_Executable {
                     prefill.put(key, value);
                 }
 
-                m_dialogue.open(plugin_name, player, path, prefill.isEmpty() ? null : prefill, h);
+                m_dialogue.open(dialogue_plugin, player, path, prefill.isEmpty() ? null : prefill, h);
+            }
+            return true;
+        });
+
+        register_special_tag("item-give", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player && executable_parts.length > 2) {
+                String item_plugin = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
+                String item_path = m_placeholder.replace_placeholders_string(executable_parts[2], holder);
+                int give_amount = 1;
+                if (executable_parts.length > 3) {
+                    try {
+                        give_amount = Math.max(1, Integer.parseInt(m_placeholder.replace_placeholders_string(executable_parts[3], holder)));
+                    } catch (NumberFormatException ignored) {}
+                }
+                me.fivekfubi.raidcore.Item.Data.DATA_Item give_data = m_item.get_item_data(item_plugin, item_path);
+                if (give_data != null && give_data.original != null) {
+                    m_item.give_items(player, give_data, new HOLDER(), give_amount);
+                }
+            }
+            return true;
+        });
+
+        register_special_tag("item-browser-open", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player && executable_parts.length > 1) {
+                String folder_path = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_open(player, folder_path));
+            }
+            return true;
+        });
+
+        register_special_tag("item-browser-up", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player) {
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_up(player));
+            }
+            return true;
+        });
+
+        register_special_tag("item-browser-clear", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player) {
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_clear(player));
+            }
+            return true;
+        });
+
+        register_special_tag("item-browser-search", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player) {
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_search(player));
+            }
+            return true;
+        });
+
+        register_special_tag("item-browser-recipe", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player && executable_parts.length > 2) {
+                String recipe_plugin = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
+                String recipe_path = m_placeholder.replace_placeholders_string(executable_parts[2], holder);
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_recipe(player, recipe_plugin, recipe_path));
+            }
+            return true;
+        });
+
+        register_special_tag("item-browser-recipe-next", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player) {
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_recipe_step(player, 1));
+            }
+            return true;
+        });
+
+        register_special_tag("item-browser-recipe-prev", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player) {
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_recipe_step(player, -1));
+            }
+            return true;
+        });
+
+        register_special_tag("item-browser-recipe-select", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player) {
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_recipe_select(player));
+            }
+            return true;
+        });
+
+        register_special_tag("item-browser-ingredient", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player) {
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_recipe_ingredient(player));
             }
             return true;
         });
@@ -424,7 +553,11 @@ public class MANAGER_Executable {
         ) -> {
             if (target instanceof Player player && executable_parts.length > 1) {
                 String music_id = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
-                m_music.play(player, music_id);
+                String mode = executable_parts.length > 2 ? executable_parts[2].toLowerCase() : MANAGER_Music.MUSIC_NOW;
+                DATA_Music music = m_music.get_music(music_id);
+                if (music != null && MANAGER_Music.MUSIC_MODES.contains(mode)) {
+                    m_music.play_song(music, player, null, MANAGER_Music.DEFAULT_PLAY_VOLUME, mode.equals(MANAGER_Music.MUSIC_QUEUE));
+                }
             }
             return true;
         });

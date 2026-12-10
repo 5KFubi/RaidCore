@@ -1,6 +1,7 @@
 package me.fivekfubi.raidcore.GUI.Data;
 
 import me.fivekfubi.raidcore.Holder.HOLDER;
+import me.fivekfubi.raidcore.Recipe.Data.DATA_Recipe_view;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.inventory.Inventory;
@@ -11,6 +12,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -34,6 +36,8 @@ public class GUI_Inventory implements InventoryHolder {
     public final Map<String, Boolean> first_time = new HashMap<>();
     public Map<String, Boolean> any_item_handled_this_page = new HashMap<>();
     public final Map<Integer, ItemStack> storage_snapshot = new HashMap<>();
+    public List<String[]> browser_entries = null;
+    public List<DATA_Recipe_view> browser_views = null;
 
     public GUI_Inventory(String plugin_name, String file_path, int size, Component title, DATA_GUI gui_data) {
         this.plugin_name = plugin_name;

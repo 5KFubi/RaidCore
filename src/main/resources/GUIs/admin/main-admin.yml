@@ -1,0 +1,144 @@
+
+# GUI slot numbers and sizes
+#
+#   0   1   2   3   4   5   6   7   8   |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 1 - [MIN]
+#   9   10  11  12  13  14  15  16  17  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 2
+#   18  19  20  21  22  23  24  25  26  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 3
+#   27  28  29  30  31  32  33  34  35  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 4
+#   36  37  38  39  40  41  42  43  44  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 5
+#   45  46  47  48  49  50  51  52  53  |
+#   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 6 - [MAX]
+#
+
+gui:
+  title: "<dark_grey>Admin menu" # GUI title
+  placeholder-name: "<dark_gray>[<gray>Admin menu<dark_gray>]" # Display name for the `%previous-gui-name%` placeholder
+  size: 6 # How many rows the GUI should have
+  refresh-rate: 1 # Refresh the GUI every X ticks
+  inactivity-timer: 2400 # Ticks | Amount it takes to close the inventory due to inactivity | Set to 0 to disable
+  inactivity-message:
+    - "<dark_grey>GUI closed due to inactivity."
+  open-sound: "block.chest.open 1.0 1.0" # <SOUND> <VOLUME> <PITCH> | Sound to play when the GUI is opened | Opening other GUIs will not play this sound
+  close-sound: "block.chest.close 1.0 1.0" # <SOUND> <VOLUME> <PITCH> | Sound to play when the GUI is closed | Switching to other GUIs will not play this sound
+  switch-sound: "block.chest.open 0.0 0.5" # <SOUND> <VOLUME> <PITCH> | Sound to play when switching to another GUI
+
+empty-slots:
+  material: "BLACK_STAINED_GLASS_PANE" # Empty slots in the GUI will be filled with this item
+  model-data: 0 # Item's custom model data
+  name: "" # Display name
+
+
+groups:
+  welcome:
+    item-type: "none"
+    slots: [ "4" ]
+    amount: 1
+    material: "NETHER_STAR"
+    name: "<white>Welcome to <b><gold>RaidCore"
+    lore:
+      - ""
+      - "<white> ▪ <gray>What is RaidCore?"
+      - "<gray>Custom GUIs, dialogues, items, events,"
+      - "<gray> placeholders and much more."
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Website"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[MESSAGE] <dark_gray>[<gold><b>RaidCore</b><dark_gray>] <click:open_url:'https://www.raidhub.net'><hover:show_text:'<gray>click me'><white>Click here to visit our <blue>website<white>!</hover></click>"
+
+  gui-menu:
+    item-type: "none"
+    slots: [ "20" ]
+    amount: 1
+    material: "CHEST"
+    name: "<dark_gray>[<yellow><b>VIEW</b><dark_gray>] <white>GUIs"
+    lore:
+      - "<gray>Browse all loaded <yellow>GUIs<gray>."
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Open"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] gui-open GUIs/admin/gui-list.yml"
+
+  dialogue-menu:
+    item-type: "none"
+    slots: [ "22" ]
+    amount: 1
+    material: "WRITABLE_BOOK"
+    name: "<dark_gray>[<yellow><b>VIEW</b><dark_gray>] <white>Dialogues"
+    lore:
+      - "<gray>Browse all loaded <aqua>dialogues<gray>."
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Open"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] gui-open GUIs/admin/dialogue-list.yml"
+
+  item-menu:
+    item-type: "none"
+    slots: [ "24" ]
+    amount: 1
+    material: "DIAMOND_SWORD"
+    flags:
+      - "HIDE_ATTRIBUTES"
+    name: "<dark_gray>[<yellow><b>VIEW</b><dark_gray>] <white>Items"
+    lore:
+      - "<gray>Browse all loaded <green>custom items<gray>."
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Open"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] gui-open GUIs/admin/item-list.yml"
+
+  event-menu:
+    item-type: "none"
+    slots: [ "30" ]
+    amount: 1
+    material: "REDSTONE"
+    name: "<dark_gray>[<yellow><b>VIEW</b><dark_gray>] <white>Events"
+    lore:
+      - "<gray>Browse registered <red>events<gray>."
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Open"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] gui-open GUIs/admin/event-list.yml"
+
+  placeholder-menu:
+    item-type: "none"
+    slots: [ "32" ]
+    amount: 1
+    material: "NAME_TAG"
+    name: "<dark_gray>[<yellow><b>VIEW</b><dark_gray>] <white>Placeholders"
+    lore:
+      - "<gray>Browse registered <light_purple>placeholders<gray>."
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Open"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] gui-open GUIs/admin/placeholder-list.yml"
+
+  close:
+    item-type: "none"
+    slots: [ "49" ]
+    amount: 1
+    material: "BARRIER"
+    name: "<red>Close GUI"
+    lore:
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Close"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] gui-close"

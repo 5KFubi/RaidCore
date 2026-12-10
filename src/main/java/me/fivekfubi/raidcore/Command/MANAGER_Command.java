@@ -72,6 +72,11 @@ public class MANAGER_Command {
             return this;
         }
 
+        public COMMAND_Entry aliases(List<String> alias_list) {
+            this.aliases.addAll(alias_list);
+            return this;
+        }
+
         public SUB_COMMAND_Entry sub_command(String sub_command_name) {
             SUB_COMMAND_Entry entry = new SUB_COMMAND_Entry(this, sub_command_name);
             sub_commands.put(sub_command_name, entry);
@@ -345,10 +350,12 @@ public class MANAGER_Command {
                 if (command_section != null){
                     String permission = command_section.getString("permission");
                     List<String> description = command_section.getStringList("description");
-                    DATA_Command commandData = new DATA_Command();
-                    commandData.command_id = command_id;
-                    commandData.permission = permission;
-                    commandData.description = description;
+                    List<String> aliases = command_section.getStringList("aliases");
+                    DATA_Command command_data = new DATA_Command();
+                    command_data.command_id = command_id;
+                    command_data.permission = permission;
+                    command_data.aliases = aliases;
+                    command_data.description = description;
 
                     ConfigurationSection messages_section = command_section.getConfigurationSection("messages");
                     if (messages_section != null){
@@ -356,12 +363,16 @@ public class MANAGER_Command {
                         for (String message_id : messages_section.getKeys(false)){
                             messages_map.put(message_id, messages_section.getStringList(message_id));
                         }
-                        commandData.messages = messages_map;
+                        command_data.messages = messages_map;
                     }
 
-                    commandData.sub_commands = load_sub_commands(command_section.getConfigurationSection("sub-commands"));
+                    command_data.sub_commands = load_sub_commands(command_section.getConfigurationSection("sub-commands"));
 
-                    commands.put(command_id, commandData);
+                    commands.put(command_id, command_data);
+
+                    COMMAND_Entry command_entry = plugin_commands.get(command_id);
+                    command_entry.aliases.clear();
+                    command_entry.aliases.addAll(aliases);
                 }
             }
         }
@@ -456,7 +467,11 @@ public class MANAGER_Command {
 
     public void register_default(){
         register_command(CORE, "raidcore")
-                .aliases("rc", "rcore")
+                .logic((sender, args, holder) -> {
+                    if (args.length > 0) return;
+                    if (!(sender instanceof Player player)) return;
+                    m_gui.open(CORE_NAME, player, "GUIs/admin/main-admin.yml", new HOLDER());
+                })
                 .sub_command("reload").logic((sender, args, holder) -> {
                     CORE.load();
                     send_message(sender, get_command_data("raidcore").sub_commands.get("reload").messages.get("success"), holder);
@@ -1117,10 +1132,60 @@ public class MANAGER_Command {
                     String action = args.length > 1 ? args[1].toLowerCase() : "";
                     String song = args.length > 2 ? args[2] : "";
 
-                    if (!MUSIC_ACTIONS.contains(action) || song.isEmpty()){
+                    if (action.equals(MUSIC_PAUSE) || action.equals(MUSIC_RESUME)){
+                        Player pause_target = m_music.resolve_music_target(sender, args, 2, holder, messages);
+                        if (pause_target == null) return;
+
+                        boolean pausing = action.equals(MUSIC_PAUSE);
+                        boolean changed = pausing ? m_music.pause_song(pause_target) : m_music.resume_song(pause_target);
+                        String message_id = (pausing ? "pause" : "resume") + (changed ? "-success" : "-failed");
+                        send_message(sender, messages.get(message_id), holder);
+                        return;
+                    }
+
+                    if (action.equals(MUSIC_REMOVE)){
+                        if (song.isEmpty()){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+
+                        Player remove_target = m_music.resolve_music_target(sender, args, 3, holder, messages);
+                        if (remove_target == null) return;
+
+                        DATA_Music found = m_music.get_music(song);
+                        if (found == null) found = m_music.find_by_name(song);
+                        holder.set(MANAGER_Music.KEY_ID, found != null ? found.id : song);
+
+                        boolean removed = found != null && m_music.remove_queued(remove_target, found.id);
+                        send_message(sender, messages.get(removed ? "remove-success" : "not-queued"), holder);
+                        return;
+                    }
+
+                    if (action.equals(MUSIC_SKIP)){
+                        Player skip_target = m_music.resolve_music_target(sender, args, 2, holder, messages);
+                        if (skip_target == null) return;
+
+                        send_message(sender, messages.get(m_music.skip_song(skip_target) ? "skip-success" : "nothing-playing"), holder);
+                        return;
+                    }
+
+                    if (song.isEmpty()){
+                        Player gui_target = action.isEmpty() ? (sender instanceof Player p ? p : null) : get_target(args[1]);
+                        holder.set(NKEY.target.getKey(), gui_target);
+                        holder.set(NKEY.target_name.getKey(), gui_target != null ? gui_target.getName() : (args.length > 1 ? args[1] : ""));
+                        if (gui_target == null){
+                            send_message(sender, messages.get(action.isEmpty() ? "player-only" : "target-not-found"), holder);
+                            return;
+                        }
+                        m_gui.open(CORE_NAME, gui_target, "GUIs/music-list.yml", new HOLDER());
+                        return;
+                    }
+
+                    if (!MUSIC_ACTIONS.contains(action) || action.equals("usage")){
                         send_message(sender, messages.get("usage"), holder);
                         return;
                     }
+
                     holder.set(MANAGER_Music.KEY_ID, song);
                     if (!action.equals(MUSIC_IMPORT) && m_music.get_music(song) == null){
                         DATA_Music named = m_music.find_by_name(song);
@@ -1249,10 +1314,22 @@ public class MANAGER_Command {
                     holder.set(MANAGER_Music.KEY_VOLUME, volume);
 
                     if (action.equals(MUSIC_PLAY)){
+                        String mode = args.length > 5 ? args[5].toLowerCase() : MUSIC_NOW;
+                        if (!MUSIC_MODES.contains(mode)){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+
+                        boolean loop = args.length > 6 && args[6].equalsIgnoreCase(MUSIC_LOOP);
+                        if (args.length > 6 && !loop){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+
                         Player target = m_music.resolve_music_target(sender, args, 3, holder, messages);
                         if (target == null) return;
 
-                        m_music.play_song(music, target, null, volume);
+                        m_music.play_song(music, target, null, volume, mode.equals(MUSIC_QUEUE), loop);
                         send_message(sender, messages.get("play-success"), holder);
                         return;
                     }
@@ -1300,14 +1377,17 @@ public class MANAGER_Command {
                                         completions.add(m_music.music_label(music));
                                 }
                                 case MUSIC_IMPORT -> completions.addAll(m_music.list_midis());
-                                case MUSIC_DELETE, MUSIC_EXPORT -> {
+                                case MUSIC_SKIP, MUSIC_PAUSE, MUSIC_RESUME -> {
+                                    for (Player online_player : Bukkit.getServer().getOnlinePlayers()) completions.add(online_player.getName());
+                                }
+                                case MUSIC_DELETE, MUSIC_EXPORT, MUSIC_REMOVE -> {
                                     for (DATA_Music music : m_music.get_sorted())
                                         completions.add(m_music.music_label(music));
                                 }
                             }
                         }
                         case 4 -> {
-                            if (action.equals(MUSIC_PLAY) || action.equals(MUSIC_CREATE)) {
+                            if (action.equals(MUSIC_PLAY) || action.equals(MUSIC_CREATE) || action.equals(MUSIC_REMOVE)) {
                                 for (Player online_player : Bukkit.getServer().getOnlinePlayers()) completions.add(online_player.getName());
                             } else if (action.equals(MUSIC_PLAY_AT)) {
                                 for (World world : Bukkit.getWorlds()) completions.add(world.getName());
@@ -1318,10 +1398,12 @@ public class MANAGER_Command {
                             else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockX()));
                         }
                         case 6 -> {
-                            if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockY()));
+                            if (action.equals(MUSIC_PLAY)) completions.addAll(MUSIC_MODES);
+                            else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockY()));
                         }
                         case 7 -> {
-                            if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockZ()));
+                            if (action.equals(MUSIC_PLAY)) completions.add(MUSIC_LOOP);
+                            else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockZ()));
                         }
                         case 8 -> {
                             if (action.equals(MUSIC_PLAY_AT)) completions.add(String.valueOf(MANAGER_Music.DEFAULT_PLAY_VOLUME));

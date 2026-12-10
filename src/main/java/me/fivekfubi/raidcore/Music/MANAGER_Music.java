@@ -785,7 +785,22 @@ public class MANAGER_Music {
     public static final String MUSIC_DELETE = "delete";
     public static final String MUSIC_IMPORT = "import";
     public static final String MUSIC_EXPORT = "export";
-    public static final List<String> MUSIC_ACTIONS = List.of(MUSIC_PLAY, MUSIC_PLAY_AT, MUSIC_CREATE, MUSIC_IMPORT, MUSIC_EXPORT, MUSIC_DELETE);
+    public static final String MUSIC_USAGE  = "usage";
+    public static final String MUSIC_SKIP = "skip";
+    public static final String MUSIC_LOOP = "loop";
+    public static final String MUSIC_PAUSE = "pause";
+    public static final String MUSIC_RESUME = "resume";
+    public static final String MUSIC_REMOVE = "remove";
+    public static final List<String> MUSIC_ACTIONS = List.of(MUSIC_USAGE, MUSIC_PLAY, MUSIC_PLAY_AT, MUSIC_SKIP, MUSIC_PAUSE, MUSIC_RESUME, MUSIC_REMOVE, MUSIC_CREATE, MUSIC_IMPORT, MUSIC_EXPORT, MUSIC_DELETE);
+    public static final String MUSIC_NOW = "now";
+    public static final String MUSIC_QUEUE = "queue";
+    public static final List<String> MUSIC_MODES = List.of(MUSIC_NOW, MUSIC_QUEUE);
+
+    public record Queued_song(DATA_Music music, float volume, boolean loop) {}
+
+    public final Map<UUID, BukkitTask> active_songs = new ConcurrentHashMap<>();
+    public final Map<UUID, Deque<Queued_song>> queued_songs = new ConcurrentHashMap<>();
+    public final Set<UUID> paused_songs = ConcurrentHashMap.newKeySet();
 
     public static final double MS_PER_TICK = 50.0;
     public static final int MIDI_RESOLUTION = 480;
@@ -1107,15 +1122,74 @@ public class MANAGER_Music {
     }
 
     public void play_song(DATA_Music music, Player listener, Location location, float volume){
+        play_song(music, listener, location, volume, false);
+    }
+
+    public void play_song(DATA_Music music, Player listener, Location location, float volume, boolean queue){
+        play_song(music, listener, location, volume, queue, false);
+    }
+
+    public boolean pause_song(Player player){
+        UUID uuid = player.getUniqueId();
+        BukkitTask current = active_songs.get(uuid);
+        if (current == null || current.isCancelled()) return false;
+        return paused_songs.add(uuid);
+    }
+
+    public boolean resume_song(Player player){
+        return paused_songs.remove(player.getUniqueId());
+    }
+
+    public boolean remove_queued(Player player, String music_id){
+        Deque<Queued_song> queued = queued_songs.get(player.getUniqueId());
+        if (queued == null) return false;
+
+        for (Iterator<Queued_song> iterator = queued.iterator(); iterator.hasNext();) {
+            if (iterator.next().music().id.equals(music_id)) {
+                iterator.remove();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean skip_song(Player player){
+        UUID uuid = player.getUniqueId();
+        BukkitTask current = active_songs.remove(uuid);
+        if (current == null || current.isCancelled()) return false;
+
+        current.cancel();
+        paused_songs.remove(uuid);
+        Deque<Queued_song> queued = queued_songs.get(uuid);
+        Queued_song next = queued != null ? queued.pollFirst() : null;
+        if (next != null) play_song(next.music(), player, null, next.volume(), false, next.loop());
+        return true;
+    }
+
+    public void play_song(DATA_Music music, Player listener, Location location, float volume, boolean queue, boolean loop){
         if (music == null || (listener == null && (location == null || location.getWorld() == null))) return;
 
         UUID listener_uuid = listener != null ? listener.getUniqueId() : null;
+        if (listener_uuid != null) {
+            BukkitTask current = active_songs.get(listener_uuid);
+            if (current != null && !current.isCancelled()) {
+                if (queue) {
+                    queued_songs.computeIfAbsent(listener_uuid, k -> new ArrayDeque<>()).addLast(new Queued_song(music, volume, loop));
+                    return;
+                }
+                current.cancel();
+                paused_songs.remove(listener_uuid);
+            }
+        }
+
         int end = get_end(music);
         int[] step = {get_start(music)};
         int[] wait = {0};
         BukkitTask[] task = new BukkitTask[1];
 
         task[0] = Bukkit.getScheduler().runTaskTimer(CORE, () -> {
+            if (listener_uuid != null && paused_songs.contains(listener_uuid) && Bukkit.getPlayer(listener_uuid) != null) return;
+
             if (wait[0] > 0) {
                 wait[0]--;
                 return;
@@ -1123,14 +1197,26 @@ public class MANAGER_Music {
             wait[0] = Math.max(1, music.delay) - 1;
 
             Player player = listener_uuid != null ? Bukkit.getPlayer(listener_uuid) : null;
+            if (loop && listener_uuid != null && player != null && step[0] > end) step[0] = get_start(music);
+
             if (step[0] > end || (listener_uuid != null && player == null)) {
                 task[0].cancel();
+                if (listener_uuid != null) {
+                    active_songs.remove(listener_uuid, task[0]);
+                    paused_songs.remove(listener_uuid);
+                    Deque<Queued_song> queued = queued_songs.get(listener_uuid);
+                    Queued_song next = queued != null ? queued.pollFirst() : null;
+                    if (player == null) queued_songs.remove(listener_uuid);
+                    else if (next != null) play_song(next.music(), player, null, next.volume(), false, next.loop());
+                }
                 return;
             }
 
             play_step_at(music, step[0], player, location, volume);
             step[0]++;
         }, 0L, 1L);
+
+        if (listener_uuid != null) active_songs.put(listener_uuid, task[0]);
     }
 
     public void play_step_at(DATA_Music music, int step, Player player, Location location, float volume){
