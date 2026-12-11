@@ -39,6 +39,61 @@ commands:
             - "You don't have permission to use /raidcore test"
           success:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>test"
+      particle:
+        permission: "raidcore.admin.use.particle"
+        description:
+          - "Plays any loaded particle."
+        messages:
+          missing-permission:
+            - "You don't have permission to use /raidcore particle"
+          usage:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Particle commands"
+            - "<dark_gray>・<gray>particle play [player] <plugin>:<path>"
+            - "<dark_gray>・<gray>particle playat <plugin>:<path> <world> <x> <y> <z>"
+            - "<dark_gray>・<gray>particle stop [player|all]"
+            - "<dark_gray>・<gray>particle place <plugin>:<path>"
+            - "<dark_gray>・<gray>particle remove <id>"
+            - "<dark_gray>・<gray>particle removenear [radius]"
+            - "<dark_gray>・<gray>particle list"
+            - "<dark_gray>・<gray>Example: <yellow>particle play Steve RaidCore:Particles/showcase-full.yml"
+            - " "
+          target-not-found:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Player not found"
+            - "<dark_gray>・<gray>The player <yellow>%target-name%<gray> was not found."
+            - " "
+          particle-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Particle not found: <yellow>%gui-ref%"
+          world-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>World not found: <yellow>%input%"
+          invalid-number:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Invalid number: <yellow>%input%"
+          play-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Playing <yellow>%gui-ref% <gray>on <green>%target-name%"
+          playat-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Playing <yellow>%gui-ref% <gray>at <green>%input%"
+          stop-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Stopped <yellow>%input% <gray>particle(s) on <green>%target-name%"
+          stop-all-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Stopped <yellow>%input% <gray>particle(s)"
+          player-only:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>This action can only be used by a player."
+          place-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Placed <yellow>%gui-ref% <dark_gray>(id <green>%input%<dark_gray>)"
+          remove-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Removed placed particle <green>%input%"
+          remove-missing:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>No placed particle with id <yellow>%input%"
+          removenear-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Removed <yellow>%input% <gray>placed particle(s)"
+          list-header:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Placed particles <dark_gray>(<green>%input%<dark_gray>)"
+          list-entry:
+            - " <dark_gray>- <green>%input% <yellow>%gui-ref% <dark_gray>| <gray>%entry-name%"
+          list-empty:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>No placed particles."
       give:
         permission: "baseraiders.base.admin.use.give"
         description:

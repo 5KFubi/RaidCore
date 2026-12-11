@@ -89,6 +89,11 @@ public class MANAGER_Key {
     public NamespacedKey admin_dialogue_plugin   = generate( "admin_dialogue_plugin"   );
     public NamespacedKey admin_dialogue_path     = generate( "admin_dialogue_path"     );
 
+    public NamespacedKey admin_particle_id       = generate( "admin_particle_id"       );
+    public NamespacedKey admin_particle_plugin   = generate( "admin_particle_plugin"   );
+    public NamespacedKey admin_particle_path     = generate( "admin_particle_path"     );
+    public NamespacedKey admin_particle_layers   = generate( "admin_particle_layers"   );
+
     public NamespacedKey generate(){
         return generate(CORE, UUID.randomUUID().toString());
     }

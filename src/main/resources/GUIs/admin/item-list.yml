@@ -13,7 +13,8 @@
 #   45  46  47  48  49  50  51  52  53  |
 #   ██  ██  ██  ██  ██  ██  ██  ██  ██  | ROW 6 - [MAX]
 #
-# Recipe grid: 9-11, 18-20, 27-29 | Recipe result: 21 | Items: columns 6-9 of rows 2-5
+# Back: 0 | Station tabs: 1-8 | Toolbar: 14-17 | Recipe grid: 19-21, 28-30, 37-39
+# Recipe side slot: 27 | Recipe pager: 18, 36 | Recipe result: 47 | Items: columns 6-9 of rows 3-6
 
 gui:
   title: "<dark_grey>Items"
@@ -33,125 +34,301 @@ empty-slots:
   name: ""
 
 groups:
-  header:
-    item-type: "item-browser-header"
-    slots: [ "4" ]
+  back:
+    item-type: "none"
+    slots: [ "0" ]
+    amount: 1
+    gradual-amount: false
+    model-data: 499
+    flags:
+      - "HIDE_ATTRIBUTES"
+      - "HIDE_ENCHANTS"
+    gradual-model-data: false
+    material: "FEATHER"
+    name: "<gray>Go back"
+    lore:
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Go back to <red>%previous-gui-name%"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] gui-back"
+
+  recipe-tabs:
+    item-type: "item-browser-tab"
+    slots: [ "1-8" ]
     amount: 1
     flags:
       - "HIDE_ATTRIBUTES"
-    material: "DIAMOND_SWORD"
-    name: "<gray>Viewing: <yellow>%browser-path%"
-    lore:
-      - "<gray>Search: <yellow>%browser-search%"
-
-  recipe-grid:
-    item-type: "item-browser-recipe"
-    slots: [ "9-11", "18-20", "27-29" ]
-    amount: 1
     material: "AIR"
-    actions:
-      LEFT_CLICK:
-        - "[SPECIAL] item-browser-ingredient"
-
-  recipe-result:
-    item-type: "item-browser-result"
-    slots: [ "21" ]
-    amount: 1
-    material: "AIR"
-    actions:
-      LEFT_CLICK:
-        - "[SPECIAL] item-browser-recipe-next"
-      RIGHT_CLICK:
-        - "[SPECIAL] item-browser-recipe-prev"
-
-  recipe-list:
-    settings:
-      fill-empty: true
-      repeat-last-page: "auto"
-    1:
-      slots:
-        item-type: "item-browser-recipe-list"
-        slots: [ "36-38" ]
+    variations:
+      inventory-crafting:
         amount: 1
         flags:
           - "HIDE_ATTRIBUTES"
-        material: "AIR"
+        material: "CRAFTING_TABLE"
+        name: "<yellow>Inventory Crafting"
+        lore:
+          - "<gray>Recipes: <yellow>%recipe-count%"
         actions:
           LEFT_CLICK:
-            - "[SPECIAL] item-browser-recipe-select"
-        variations:
-          default:
-            amount: 1
-            flags:
-              - "HIDE_ATTRIBUTES"
-            material: "PAPER"
-            name: "<yellow>%recipe-station% <gray>#%recipe-index%"
-            lore:
-              - "<dark_gray>| %recipe-state%"
-          crafting-table:
-            amount: 1
-            flags:
-              - "HIDE_ATTRIBUTES"
-            material: "CRAFTING_TABLE"
-            name: "<yellow>%recipe-station% <gray>#%recipe-index%"
-            lore:
-              - "<dark_gray>| %recipe-state%"
-          inventory-crafting:
-            amount: 1
-            flags:
-              - "HIDE_ATTRIBUTES"
-            material: "OAK_LOG"
-            name: "<yellow>%recipe-station% <gray>#%recipe-index%"
-            lore:
-              - "<dark_gray>| %recipe-state%"
-          furnace:
-            amount: 1
-            flags:
-              - "HIDE_ATTRIBUTES"
-            material: "FURNACE"
-            name: "<yellow>%recipe-station% <gray>#%recipe-index%"
-            lore:
-              - "<dark_gray>| %recipe-state%"
-          smoker:
-            amount: 1
-            flags:
-              - "HIDE_ATTRIBUTES"
-            material: "SMOKER"
-            name: "<yellow>%recipe-station% <gray>#%recipe-index%"
-            lore:
-              - "<dark_gray>| %recipe-state%"
-          stonecutter:
-            amount: 1
-            flags:
-              - "HIDE_ATTRIBUTES"
-            material: "STONECUTTER"
-            name: "<yellow>%recipe-station% <gray>#%recipe-index%"
-            lore:
-              - "<dark_gray>| %recipe-state%"
-          smithing-table:
-            amount: 1
-            flags:
-              - "HIDE_ATTRIBUTES"
-            material: "SMITHING_TABLE"
-            name: "<yellow>%recipe-station% <gray>#%recipe-index%"
-            lore:
-              - "<dark_gray>| %recipe-state%"
-          brewing-stand:
-            amount: 1
-            flags:
-              - "HIDE_ATTRIBUTES"
-            material: "BREWING_STAND"
-            name: "<yellow>%recipe-station% <gray>#%recipe-index%"
-            lore:
-              - "<dark_gray>| %recipe-state%"
-          anvil:
-            amount: 1
-            flags:
-              - "HIDE_ATTRIBUTES"
-            material: "ANVIL"
-            name: "<yellow>%recipe-station% <gray>#%recipe-index%"
-            lore:
-              - "<dark_gray>| %recipe-state%"
+            - "[SPECIAL] item-browser-tab inventory-crafting"
+      crafting-table:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "CRAFTING_TABLE"
+        name: "<yellow>Crafting Table"
+        lore:
+          - "<gray>Recipes: <yellow>%recipe-count%"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] item-browser-tab crafting-table"
+      anvil:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "ANVIL"
+        name: "<yellow>Anvil"
+        lore:
+          - "<gray>Recipes: <yellow>%recipe-count%"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] item-browser-tab anvil"
+      furnace:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "FURNACE"
+        name: "<yellow>Furnace"
+        lore:
+          - "<gray>Recipes: <yellow>%recipe-count%"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] item-browser-tab furnace"
+      smoker:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "SMOKER"
+        name: "<yellow>Smoker"
+        lore:
+          - "<gray>Recipes: <yellow>%recipe-count%"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] item-browser-tab smoker"
+      stonecutter:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "STONECUTTER"
+        name: "<yellow>Stonecutter"
+        lore:
+          - "<gray>Recipes: <yellow>%recipe-count%"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] item-browser-tab stonecutter"
+      smithing-table:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "SMITHING_TABLE"
+        name: "<yellow>Smithing Table"
+        lore:
+          - "<gray>Recipes: <yellow>%recipe-count%"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] item-browser-tab smithing-table"
+      brewing-stand:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "BREWING_STAND"
+        name: "<yellow>Brewing Stand"
+        lore:
+          - "<gray>Recipes: <yellow>%recipe-count%"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] item-browser-tab brewing-stand"
+
+  recipe-grid:
+    item-type: "item-browser-recipe"
+    slots: [ "19-21", "28-30", "37-39" ]
+    amount: 1
+    material: "AIR"
+    lore: # Added to an ingredient that has its own recipe
+      - ""
+      - "<dark_gray>Click → show recipe"
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] item-browser-ingredient"
+    variations:
+      unused:
+        amount: 1
+        material: "RED_STAINED_GLASS_PANE"
+        name: " "
+      empty:
+        amount: 1
+        material: "LIGHT_GRAY_STAINED_GLASS_PANE"
+        name: " "
+
+  recipe-side:
+    item-type: "item-browser-side"
+    slots: [ "27" ]
+    amount: 1
+    material: "AIR"
+    lore: # Added to an ingredient that has its own recipe
+      - ""
+      - "<dark_gray>Click → show recipe"
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] item-browser-ingredient"
+    variations:
+      empty:
+        amount: 1
+        material: "LIGHT_GRAY_STAINED_GLASS_PANE"
+        name: " "
+      fuel-furnace:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "COAL"
+        name: "<gray>Fuel"
+      fuel-smoker:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "COAL"
+        name: "<gray>Fuel"
+      fuel-brewing-stand:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "BLAZE_POWDER"
+        name: "<gray>Fuel"
+
+  recipe-pager:
+    item-type: "item-browser-pager"
+    slots: [ "18", "36" ]
+    amount: 1
+    material: "AIR"
+    variations:
+      previous:
+        amount: 1
+        model-data: 499
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "FEATHER"
+        name: "<white>Previous recipe"
+        lore:
+          - "<gray>Recipe: <yellow>%recipe-page%"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] item-browser-recipe-prev"
+      next:
+        amount: 1
+        model-data: 499
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "FEATHER"
+        name: "<white>Next recipe"
+        lore:
+          - "<gray>Recipe: <yellow>%recipe-page%"
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] item-browser-recipe-next"
+
+  recipe-result:
+    item-type: "item-browser-result"
+    slots: [ "47" ]
+    amount: 1
+    material: "AIR"
+    lore: # Placeholders: %recipe-type%, %recipe-station%, %recipe-index%, %recipe-total%
+      - ""
+      - "<gray>Type: <yellow>%recipe-type%"
+      - "<gray>Recipe: <yellow>%recipe-index%<gray>/<yellow>%recipe-total%"
+    variations:
+      none:
+        amount: 1
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "BARRIER"
+        name: "<gray>No recipe"
+
+  up:
+    item-type: "none"
+    slots: [ "14" ]
+    amount: 1
+    model-data: 0
+    flags:
+      - "HIDE_ATTRIBUTES"
+    material: "POLISHED_BLACKSTONE_BUTTON"
+    name: "<gray>Up"
+    lore:
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Parent folder / clear search"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] item-browser-up"
+
+  search:
+    item-type: "none"
+    slots: [ "15" ]
+    amount: 1
+    flags:
+      - "HIDE_ATTRIBUTES"
+    material: "COMPASS"
+    name: "<yellow>Search"
+    lore:
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Search items"
+      - "<dark_gray>| <yellow>ʀɪɢʜᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Clear search"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] item-browser-search"
+      RIGHT_CLICK:
+        - "[SPECIAL] item-browser-clear"
+
+  page-change:
+    1:
+      previous:
+        item-type: "NONE"
+        slots: [ "16" ]
+        amount: 1
+        model-data: 499
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "FEATHER"
+        name: "<white>Left"
+        lore:
+          - "<dark_gray>┏<st> "
+          - "<dark_gray>| <yellow>ᴄʟɪᴄᴋ<dark_gray> → <gray>Previous page"
+          - "<dark_gray>┗<st> "
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] change-page values backward"
+          RIGHT_CLICK:
+            - "[SPECIAL] change-page values backward"
+      next:
+        item-type: "NONE"
+        slots: [ "17" ]
+        amount: 1
+        model-data: 499
+        flags:
+          - "HIDE_ATTRIBUTES"
+        material: "FEATHER"
+        name: "<white>Right"
+        lore:
+          - "<dark_gray>┏<st> "
+          - "<dark_gray>| <yellow>ᴄʟɪᴄᴋ<dark_gray> → <gray>Next page"
+          - "<dark_gray>┗<st> "
+        actions:
+          LEFT_CLICK:
+            - "[SPECIAL] change-page values forward"
+          RIGHT_CLICK:
+            - "[SPECIAL] change-page values forward"
 
   values:
     settings:
@@ -160,7 +337,7 @@ groups:
     1:
       slots:
         item-type: "item-browser-list"
-        slots: [ "14-17", "23-26", "32-35", "41-44" ]
+        slots: [ "23-26", "32-35", "41-44", "50-53" ]
         amount: 1
         gradual-amount: false
         model-data: 499
@@ -195,7 +372,6 @@ groups:
             material: "PAPER"
             name: "<green>%admin-item-id%"
             lore:
-              - "<dark_gray><st>                                        </st>"
               - "<gray>Plugin: <yellow>%admin-item-plugin%"
               - "<gray>Path: <yellow>%admin-item-path%"
               - "<gray>Material: <yellow>%admin-item-material%"
@@ -212,133 +388,3 @@ groups:
                 - "[SPECIAL] item-give %admin-item-plugin% %admin-item-path% 64"
               RIGHT_CLICK:
                 - "[SPECIAL] item-browser-recipe %admin-item-plugin% %admin-item-path%"
-
-  page-change:
-    1:
-      previous:
-        item-type: "NONE"
-        slots: [ "51" ]
-        amount: 1
-        model-data: 499
-        flags:
-          - "HIDE_ATTRIBUTES"
-        material: "FEATHER"
-        name: "<white>Left"
-        lore:
-          - "<dark_gray>┏<st> "
-          - "<dark_gray>| <yellow>ᴄʟɪᴄᴋ<dark_gray> → <gray>Previous page"
-          - "<dark_gray>┗<st> "
-        actions:
-          LEFT_CLICK:
-            - "[SPECIAL] change-page values backward"
-          RIGHT_CLICK:
-            - "[SPECIAL] change-page values backward"
-      next:
-        item-type: "NONE"
-        slots: [ "52" ]
-        amount: 1
-        model-data: 499
-        flags:
-          - "HIDE_ATTRIBUTES"
-        material: "FEATHER"
-        name: "<white>Right"
-        lore:
-          - "<dark_gray>┏<st> "
-          - "<dark_gray>| <yellow>ᴄʟɪᴄᴋ<dark_gray> → <gray>Next page"
-          - "<dark_gray>┗<st> "
-        actions:
-          LEFT_CLICK:
-            - "[SPECIAL] change-page values forward"
-          RIGHT_CLICK:
-            - "[SPECIAL] change-page values forward"
-
-  recipe-page-change:
-    1:
-      previous:
-        item-type: "NONE"
-        slots: [ "39" ]
-        amount: 1
-        model-data: 499
-        flags:
-          - "HIDE_ATTRIBUTES"
-        material: "FEATHER"
-        name: "<white>Left"
-        lore:
-          - "<dark_gray>┏<st> "
-          - "<dark_gray>| <yellow>ᴄʟɪᴄᴋ<dark_gray> → <gray>Previous recipes"
-          - "<dark_gray>┗<st> "
-        actions:
-          LEFT_CLICK:
-            - "[SPECIAL] change-page recipe-list backward"
-      next:
-        item-type: "NONE"
-        slots: [ "40" ]
-        amount: 1
-        model-data: 499
-        flags:
-          - "HIDE_ATTRIBUTES"
-        material: "FEATHER"
-        name: "<white>Right"
-        lore:
-          - "<dark_gray>┏<st> "
-          - "<dark_gray>| <yellow>ᴄʟɪᴄᴋ<dark_gray> → <gray>Next recipes"
-          - "<dark_gray>┗<st> "
-        actions:
-          LEFT_CLICK:
-            - "[SPECIAL] change-page recipe-list forward"
-
-  up:
-    item-type: "none"
-    slots: [ "45" ]
-    amount: 1
-    model-data: 499
-    flags:
-      - "HIDE_ATTRIBUTES"
-    material: "FEATHER"
-    name: "<gray>Up"
-    lore:
-      - "<dark_gray>┏<st> "
-      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Parent folder / clear search"
-      - "<dark_gray>┗<st> "
-    actions:
-      LEFT_CLICK:
-        - "[SPECIAL] item-browser-up"
-
-  search:
-    item-type: "none"
-    slots: [ "46" ]
-    amount: 1
-    flags:
-      - "HIDE_ATTRIBUTES"
-    material: "COMPASS"
-    name: "<yellow>Search"
-    lore:
-      - "<dark_gray>┏<st> "
-      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Search items"
-      - "<dark_gray>| <yellow>ʀɪɢʜᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Clear search"
-      - "<dark_gray>┗<st> "
-    actions:
-      LEFT_CLICK:
-        - "[SPECIAL] item-browser-search"
-      RIGHT_CLICK:
-        - "[SPECIAL] item-browser-clear"
-
-  back:
-    item-type: "none"
-    slots: [ "47" ]
-    amount: 1
-    gradual-amount: false
-    model-data: 499
-    flags:
-      - "HIDE_ATTRIBUTES"
-      - "HIDE_ENCHANTS"
-    gradual-model-data: false
-    material: "FEATHER"
-    name: "<gray>Go back"
-    lore:
-      - "<dark_gray>┏<st> "
-      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Go back to <red>%previous-gui-name%"
-      - "<dark_gray>┗<st> "
-    actions:
-      LEFT_CLICK:
-        - "[SPECIAL] gui-back"

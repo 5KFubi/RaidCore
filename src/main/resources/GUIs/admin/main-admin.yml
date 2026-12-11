@@ -129,6 +129,21 @@ groups:
       LEFT_CLICK:
         - "[SPECIAL] gui-open GUIs/admin/placeholder-list.yml"
 
+  particle-menu:
+    item-type: "none"
+    slots: [ "40" ]
+    amount: 1
+    material: "BLAZE_POWDER"
+    name: "<dark_gray>[<yellow><b>VIEW</b><dark_gray>] <white>Particles"
+    lore:
+      - "<gray>Browse all loaded <gold>particles<gray>."
+      - "<dark_gray>┏<st> "
+      - "<dark_gray>| <yellow>ʟᴇꜰᴛ ᴄʟɪᴄᴋ<dark_gray> → <gray>Open"
+      - "<dark_gray>┗<st> "
+    actions:
+      LEFT_CLICK:
+        - "[SPECIAL] gui-open GUIs/admin/particle-list.yml"
+
   close:
     item-type: "none"
     slots: [ "49" ]

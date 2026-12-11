@@ -1,0 +1,26 @@
+
+# Formula variables
+#
+#   n       | Total points
+#   i       | Current point index (0 -> n-1)
+#   t       | Current point angle in degrees (0 -> 360)
+#   frame   | Current frame (0, 1, 2...)
+#   time    | Ticks passed since the particle started
+#   <other> | Any value from the layer's `variables` section (e.g. `radius`)
+#
+
+settings:
+  duration: 20 # Ticks | How long the particle plays for | Set to -1 to play until stopped
+  interval: 2 # Ticks | Delay between each frame
+
+layers:
+  ring: # Layer ID
+    particle:
+      type: "FLAME" # Particle type
+      points: 24 # Amount of particles drawn per frame | Max 256
+    formula:
+      x: "cos(t) * radius" # X offset of each point
+      y: "0" # Y offset of each point
+      z: "sin(t) * radius" # Z offset of each point
+    variables:
+      radius: 1.5 # Ring radius

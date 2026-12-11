@@ -211,6 +211,7 @@ public final class RaidCore extends JavaPlugin {
         m_message.load_messages(CORE_NAME);
         m_input.load();
         m_music.load();
+        if (!loaded) m_particle.register_default();
         m_particle.load();
         m_recipe.load();
 

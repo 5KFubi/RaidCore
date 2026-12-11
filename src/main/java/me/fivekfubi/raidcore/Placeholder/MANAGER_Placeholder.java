@@ -1,6 +1,7 @@
 package me.fivekfubi.raidcore.Placeholder;
 
 import me.fivekfubi.raidcore.GUI.Data.GUI_Inventory;
+import me.fivekfubi.raidcore.GUI.MANAGER_GUI;
 import me.fivekfubi.raidcore.Holder.HOLDER;
 import me.fivekfubi.raidcore.Config.Data.DATA_Config;
 import net.kyori.adventure.text.Component;
@@ -487,6 +488,18 @@ public class MANAGER_Placeholder {
         register_placeholder("%admin-dialogue-id%", (holder) -> String.valueOf(holder.get(NKEY.admin_dialogue_id.getKey(), Object.class, "null")));
         register_placeholder("%admin-dialogue-plugin%", (holder) -> String.valueOf(holder.get(NKEY.admin_dialogue_plugin.getKey(), Object.class, "null")));
         register_placeholder("%admin-dialogue-path%", (holder) -> String.valueOf(holder.get(NKEY.admin_dialogue_path.getKey(), Object.class, "null")));
+
+        register_placeholder("%recipe-count%", (holder) -> String.valueOf(holder.get(MANAGER_GUI.PH_RECIPE_COUNT, Object.class, "null")));
+        register_placeholder("%recipe-page%", (holder) -> String.valueOf(holder.get(MANAGER_GUI.PH_RECIPE_PAGE, Object.class, "null")));
+        register_placeholder("%recipe-type%", (holder) -> String.valueOf(holder.get(MANAGER_GUI.PH_RECIPE_TYPE, Object.class, "null")));
+        register_placeholder("%recipe-station%", (holder) -> String.valueOf(holder.get(MANAGER_GUI.PH_RECIPE_STATION, Object.class, "null")));
+        register_placeholder("%recipe-index%", (holder) -> String.valueOf(holder.get(MANAGER_GUI.PH_RECIPE_INDEX, Object.class, "null")));
+        register_placeholder("%recipe-total%", (holder) -> String.valueOf(holder.get(MANAGER_GUI.PH_RECIPE_TOTAL, Object.class, "null")));
+
+        register_placeholder("%admin-particle-id%", (holder) -> String.valueOf(holder.get(NKEY.admin_particle_id.getKey(), Object.class, "null")));
+        register_placeholder("%admin-particle-plugin%", (holder) -> String.valueOf(holder.get(NKEY.admin_particle_plugin.getKey(), Object.class, "null")));
+        register_placeholder("%admin-particle-path%", (holder) -> String.valueOf(holder.get(NKEY.admin_particle_path.getKey(), Object.class, "null")));
+        register_placeholder("%admin-particle-layers%", (holder) -> String.valueOf(holder.get(NKEY.admin_particle_layers.getKey(), Object.class, "null")));
         register_placeholder("%entry-name%", (holder) -> String.valueOf(holder.get(NKEY.entry_name.getKey(), Object.class, "null")));
         register_placeholder("%gui-ref%", (holder) -> String.valueOf(holder.get(NKEY.gui_ref.getKey(), Object.class, "null")));
 

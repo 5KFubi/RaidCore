@@ -1,23 +1,29 @@
 package me.fivekfubi.raidcore.Particle.Data;
 
-import org.bukkit.Particle;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class DATA_Particle {
     public String id;
-    public Particle particle;
 
-    public int points = 16;
     public int duration = 20;
     public int interval = 2;
-    public int count = 1;
-    public double speed = 0.0;
+    public int delay = 0;
+    public int loop_delay = 0;
+    public double place_range = 48.0;
+    public boolean live = false;
+    public boolean follow = false;
+    public boolean force = false;
+    public double view_range = 0.0;
 
-    public String x = "0";
-    public String y = "0";
-    public String z = "0";
+    public String anchor = "feet";
+    public double anchor_x = 0.0;
+    public double anchor_y = 0.0;
+    public double anchor_z = 0.0;
 
-    public Map<String, Double> variables = new LinkedHashMap<>();
+    public boolean facing = false;
+    public double yaw = 0.0;
+    public double pitch = 0.0;
+
+    public Map<String, DATA_Particle_layer> layers = new LinkedHashMap<>();
 }

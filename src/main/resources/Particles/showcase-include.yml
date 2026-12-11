@@ -1,0 +1,15 @@
+
+# Layers can copy another file's layer with `include` and override any of its values
+#
+#   include       | <path> or <plugin>:<path> | The file to copy from
+#   include-layer | The layer to copy | Defaults to the first layer of that file
+#
+
+layers:
+  big-ring: # Layer ID
+    include: "Particles/showcase-simple.yml" # Copies the `ring` layer
+    include-layer: "ring"
+    particle:
+      type: "SOUL_FIRE_FLAME" # Overrides the copied particle type
+    variables:
+      radius: 3.0 # Overrides the copied radius

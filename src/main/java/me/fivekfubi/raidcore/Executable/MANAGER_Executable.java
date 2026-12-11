@@ -527,12 +527,13 @@ public class MANAGER_Executable {
             return true;
         });
 
-        register_special_tag("item-browser-recipe-select", (
+        register_special_tag("item-browser-tab", (
                 plugin_name, executable_parts, split, tag, chance_string, flag,
                 to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
         ) -> {
-            if (target instanceof Player player) {
-                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_recipe_select(player));
+            if (target instanceof Player player && executable_parts.length > 1) {
+                String station = executable_parts[1];
+                Bukkit.getScheduler().runTask(CORE, () -> m_gui.browser_tab(player, station));
             }
             return true;
         });
@@ -570,6 +571,36 @@ public class MANAGER_Executable {
                 String music_id = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
                 m_music.edit(player, music_id);
             }
+            return true;
+        });
+
+        register_special_tag("particle-play", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (executable_parts.length > 1) {
+                HOLDER h = holder != null ? new HOLDER(new HashMap<>(holder.get_data())) : new HOLDER();
+                if (target instanceof Player player) h.set(NKEY.player.getKey(), player);
+
+                String particle_plugin = plugin_name;
+                String path = m_placeholder.replace_placeholders_string(executable_parts[1], h);
+                if (executable_parts.length > 2) {
+                    particle_plugin = path;
+                    path = m_placeholder.replace_placeholders_string(executable_parts[2], h);
+                }
+
+                String final_plugin = particle_plugin;
+                String final_path = path;
+                Bukkit.getScheduler().runTask(CORE, () -> m_particle.play(final_plugin, final_path, null, target, null, h));
+            }
+            return true;
+        });
+
+        register_special_tag("particle-stop", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            Bukkit.getScheduler().runTask(CORE, () -> m_particle.stop_owner(target.getUniqueId()));
             return true;
         });
 

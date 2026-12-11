@@ -524,19 +524,105 @@ public class MANAGER_Recipe implements Listener {
 
         results.addAll(returned);
         results.addAll(ingredients);
-        return results;
+        return group_stonecutter(results, plugin, path);
+    }
+
+    public final List<String> stations = List.of(
+            "inventory-crafting", "crafting-table", "anvil", "furnace", "smoker", "stonecutter", "smithing-table", "brewing-stand"
+    );
+
+    // stonecutter: input in the side slot, outputs in the grid (9 per page)
+    public List<DATA_Recipe_view> group_stonecutter(List<DATA_Recipe_view> views, String plugin, String path) {
+        List<DATA_Recipe_view> grouped = new ArrayList<>();
+        List<DATA_Recipe_view> as_input = new ArrayList<>();
+
+        for (DATA_Recipe_view view : views) {
+            if (!view.station.equals("stonecutter")) {
+                grouped.add(view);
+            } else if (view.role.equals("Ingredient")) {
+                as_input.add(view);
+            } else {
+                DATA_Recipe_view page = new DATA_Recipe_view(view.recipe, "stonecutter");
+                page.role = view.role;
+                page.side = view.cells[4];
+                page.cells[0] = wrap_output(view_output(view, plugin, path));
+                grouped.add(page);
+            }
+        }
+
+        for (int start = 0; start < as_input.size(); start += 9) {
+            DATA_Recipe_view first = as_input.get(start);
+            DATA_Recipe_view page = new DATA_Recipe_view(first.recipe, "stonecutter");
+            page.role = "Ingredient";
+            page.side = first.cells[4];
+            for (int i = 0; i < 9 && start + i < as_input.size(); i++) {
+                page.cells[i] = wrap_output(view_output(as_input.get(start + i), plugin, path));
+            }
+            grouped.add(page);
+        }
+        return grouped;
+    }
+
+    public DATA_Recipe_output view_output(DATA_Recipe_view view, String plugin, String path) {
+        DATA_Recipe_output output = find_output(view.recipe, plugin, path);
+        if (output == null && !view.recipe.result_pool.isEmpty()) output = view.recipe.result_pool.getFirst();
+        return output;
+    }
+
+    public DATA_Recipe_ingredient wrap_output(DATA_Recipe_output output) {
+        if (output == null || output.ref == null) return null;
+        DATA_Recipe_ingredient wrapped = new DATA_Recipe_ingredient();
+        wrapped.ref = output.ref;
+        wrapped.amount = output.amount;
+        return wrapped;
+    }
+
+    public List<DATA_Recipe_ingredient> view_ingredients(DATA_Recipe_view view) {
+        List<DATA_Recipe_ingredient> list = new ArrayList<>();
+        if (view.side != null) list.add(view.side);
+        for (DATA_Recipe_ingredient ingredient : view.cells) {
+            if (ingredient != null) list.add(ingredient);
+        }
+        return list;
+    }
+
+    public DATA_Recipe_ingredient line_ingredient(DATA_Recipe recipe, String[] keys, int index) {
+        if (index >= keys.length || keys[index] == null) return null;
+        return recipe.ingredients.get(keys[index]);
+    }
+
+    // which of the 3x3 cells a station uses
+    public boolean[] station_mask(String station) {
+        int[] used = switch (station) {
+            case "inventory-crafting" -> new int[]{0, 1, 3, 4};
+            case "crafting-table", "stonecutter" -> new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8};
+            case "anvil" -> new int[]{3, 5};
+            case "furnace", "smoker" -> new int[]{4};
+            case "smithing-table" -> new int[]{3, 4};
+            case "brewing-stand" -> new int[]{4, 7};
+            default -> new int[0];
+        };
+        boolean[] mask = new boolean[9];
+        for (int cell : used) mask[cell] = true;
+        return mask;
+    }
+
+    // whether the left column slot is used (real item or fuel icon)
+    public boolean station_has_side(String station) {
+        return station.equals("smithing-table") || station.equals("stonecutter")
+                || station.equals("furnace") || station.equals("smoker") || station.equals("brewing-stand");
     }
 
     public List<DATA_Recipe_view> recipe_views(DATA_Recipe recipe) {
         List<DATA_Recipe_view> views = new ArrayList<>();
-        for (List<String> shape : recipe.crafting_table) views.add(grid_view(recipe, "Crafting Table", shape));
-        for (List<String> shape : recipe.player_craft) views.add(grid_view(recipe, "Inventory Crafting", shape));
-        for (DATA_Recipe_process process : recipe.furnace) views.add(line_view(recipe, "Furnace", process.keys));
-        for (DATA_Recipe_process process : recipe.smoking) views.add(line_view(recipe, "Smoker", process.keys));
-        for (DATA_Recipe_process process : recipe.stonecutter) views.add(line_view(recipe, "Stonecutter", process.keys));
-        for (DATA_Recipe_process process : recipe.smithing) views.add(line_view(recipe, "Smithing Table", process.keys));
-        for (DATA_Recipe_process process : recipe.brewing) views.add(line_view(recipe, "Brewing Stand", process.keys));
-        for (String[] keys : recipe.anvil) views.add(line_view(recipe, "Anvil", keys));
+        for (List<String> shape : recipe.crafting_table) views.add(grid_view(recipe, "crafting-table", shape));
+        for (List<String> shape : recipe.player_craft) views.add(grid_view(recipe, "inventory-crafting", shape));
+        for (DATA_Recipe_process process : recipe.furnace) views.add(line_view(recipe, "furnace", process.keys));
+        for (DATA_Recipe_process process : recipe.smoking) views.add(line_view(recipe, "smoker", process.keys));
+        for (DATA_Recipe_process process : recipe.stonecutter) views.add(line_view(recipe, "stonecutter", process.keys));
+        for (DATA_Recipe_process process : recipe.smithing) views.add(line_view(recipe, "smithing-table", process.keys));
+        for (DATA_Recipe_process process : recipe.brewing) views.add(line_view(recipe, "brewing-stand", process.keys));
+        for (String[] keys : recipe.anvil) views.add(line_view(recipe, "anvil", keys));
         return views;
     }
 
@@ -546,22 +632,23 @@ public class MANAGER_Recipe implements Listener {
     }
 
     public boolean uses_item(DATA_Recipe_view view, String plugin, String path) {
-        for (String key : view.keys) {
-            DATA_Recipe_ingredient ingredient = key == null ? null : view.recipe.ingredients.get(key);
-            if (ingredient != null && !ingredient.air && ref_matches(ingredient.ref, plugin, path)) return true;
+        for (DATA_Recipe_ingredient ingredient : view_ingredients(view)) {
+            if (!ingredient.air && ref_matches(ingredient.ref, plugin, path)) return true;
         }
         return false;
     }
 
     public boolean returns_item(DATA_Recipe_view view, String plugin, String path) {
-        for (String key : view.keys) {
-            DATA_Recipe_ingredient ingredient = key == null ? null : view.recipe.ingredients.get(key);
-            if (ingredient == null) continue;
+        return find_return_output(view, plugin, path) != null;
+    }
+
+    public DATA_Recipe_output find_return_output(DATA_Recipe_view view, String plugin, String path) {
+        for (DATA_Recipe_ingredient ingredient : view_ingredients(view)) {
             for (DATA_Recipe_output output : ingredient.return_pool) {
-                if (ref_matches(output.ref, plugin, path)) return true;
+                if (ref_matches(output.ref, plugin, path)) return output;
             }
         }
-        return false;
+        return null;
     }
 
     public DATA_Recipe_output find_output(DATA_Recipe recipe, String plugin, String path) {
@@ -578,7 +665,7 @@ public class MANAGER_Recipe implements Listener {
             String line = shape.get(row);
             for (int col = 0; col < 3 && col < line.length(); col++) {
                 char ch = line.charAt(col);
-                if (ch != ' ') view.keys[row * 3 + col] = String.valueOf(ch);
+                if (ch != ' ') view.cells[row * 3 + col] = recipe.ingredients.get(String.valueOf(ch));
             }
         }
         return view;
@@ -586,17 +673,48 @@ public class MANAGER_Recipe implements Listener {
 
     public DATA_Recipe_view line_view(DATA_Recipe recipe, String station, String[] keys) {
         DATA_Recipe_view view = new DATA_Recipe_view(recipe, station);
-        int[] slots = keys.length == 1 ? new int[]{4} : keys.length == 2 ? new int[]{3, 5} : new int[]{3, 4, 5};
-        for (int i = 0; i < keys.length && i < slots.length; i++) view.keys[slots[i]] = keys[i];
+        DATA_Recipe_ingredient first = line_ingredient(recipe, keys, 0);
+        DATA_Recipe_ingredient second = line_ingredient(recipe, keys, 1);
+        DATA_Recipe_ingredient third = line_ingredient(recipe, keys, 2);
+        switch (station) {
+            case "furnace", "smoker", "stonecutter" -> view.cells[4] = first;
+            case "anvil" -> {
+                view.cells[3] = first;
+                view.cells[5] = second;
+            }
+            case "smithing-table" -> {
+                view.side = first;
+                view.cells[3] = second;
+                view.cells[4] = third;
+            }
+            case "brewing-stand" -> {
+                view.cells[7] = first;
+                view.cells[4] = second;
+            }
+            default -> { }
+        }
         return view;
     }
 
     public ItemStack view_result_item(DATA_Recipe_view view, String plugin, String path) {
-        DATA_Recipe_output output = find_output(view.recipe, plugin, path);
-        if (output == null && !view.recipe.result_pool.isEmpty()) output = view.recipe.result_pool.getFirst();
+        DATA_Recipe_output output = view.role.equals("Returned")
+                ? find_return_output(view, plugin, path)
+                : find_output(view.recipe, plugin, path);
 
-        DATA_Recipe_ref ref = output != null ? output.ref : view.recipe.placeholder;
-        int amount = output != null ? Math.max(1, output.amount) : 1;
+        DATA_Recipe_ref ref;
+        int amount;
+        if (output != null) {
+            ref = output.ref;
+            amount = Math.max(1, output.amount);
+        } else if (view.recipe.placeholder != null) {
+            ref = view.recipe.placeholder;
+            amount = 1;
+        } else if (!view.recipe.result_pool.isEmpty()) {
+            ref = view.recipe.result_pool.getFirst().ref;
+            amount = Math.max(1, view.recipe.result_pool.getFirst().amount);
+        } else {
+            return null;
+        }
         if (ref == null) return null;
 
         List<ItemStack> created = create_items(ref, amount, new HOLDER());

@@ -6,6 +6,7 @@ import me.fivekfubi.raidcore.Database.Data.DB_DATA_Column;
 import me.fivekfubi.raidcore.Economy.Data.DATA_Discount;
 import me.fivekfubi.raidcore.GUI.Data.DATA_Storage;
 import me.fivekfubi.raidcore.Music.Data.DATA_Music;
+import me.fivekfubi.raidcore.Particle.Data.DATA_Particle_placed;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -157,6 +158,27 @@ public class MANAGER_Database {
                 m_music.music_cache,
                 music_class,
                 music_columns.get(music_class)
+        );
+
+        Class<?> particle_class = DATA_Particle_placed.class;
+        Map<Class<?>, LinkedHashMap<String, DB_DATA_Column>> particle_columns =
+                DB_DATA_Builder.build(particle_class)
+                        .register("plugin", null, null, String.class, "")
+                        .register("path", null, null, String.class, "")
+                        .register("world", null, null, String.class, "")
+                        .register("x", null, null, double.class, "0")
+                        .register("y", null, null, double.class, "0")
+                        .register("z", null, null, double.class, "0")
+                        .register("yaw", null, null, double.class, "0")
+                        .register("pitch", null, null, double.class, "0")
+                        .build();
+
+        register_database(
+                CORE,
+                "particles",
+                m_particle.placed_cache,
+                particle_class,
+                particle_columns.get(particle_class)
         );
     }
 

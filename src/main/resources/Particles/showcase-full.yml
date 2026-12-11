@@ -1,0 +1,101 @@
+
+# Formula variables
+#
+#   n          | Total points
+#   i          | Current point index (0 -> n-1)
+#   t          | Current point angle in degrees (0 -> 360)
+#   frame      | Current frame (0, 1, 2...)
+#   time       | Ticks passed since the layer started
+#   health     | Health of the entity it's played on (0 if none)
+#   max_health | Max health of the entity it's played on
+#   sneaking   | 1 while the player it's played on sneaks, 0 otherwise
+#   <other>    | Any value from the layer's `variables` section (e.g. `radius`) | Text values are placeholders
+#
+
+settings: # Everything except `loop-delay`, `place-range`, `follow`, `force` and `view-range` can be overridden in a layer's own `settings`
+  duration: 60 # Ticks | How long the particle plays for | Set to -1 to play until stopped
+  interval: 2 # Ticks | Delay between each frame
+  delay: 0 # Ticks | Delay before the first frame
+  loop-delay: 0 # Ticks | Pause before a placed particle restarts
+  place-range: 48 # Blocks | Placed particles only play while a player is within X blocks
+  live-placeholders: false # Re-read placeholder variables every frame instead of once at the start
+  follow: true # Move with the entity it was played on (if played on one)
+  anchor: "feet" # feet, eyes, center | Where on the entity the particle starts (if played on one)
+  anchor-offset: # Blocks | Extra offset added to the starting point
+    x: 0.0
+    y: 0.0
+    z: 0.0
+  force: false # Show from far away (up to 512 blocks) and on minimal particle settings
+  view-range: 0 # Blocks | Only players within X blocks see it | Set to 0 for the default range
+  rotation:
+    facing: false # Rotate the shape towards the direction the location/entity is facing
+    yaw: 0.0 # Degrees | Extra horizontal rotation
+    pitch: 0.0 # Degrees | Extra vertical rotation
+
+layers:
+  spiral: # Layer ID
+    particle:
+      type: "DUST" # Particle type
+      points: 32 # Amount of particles drawn per frame | Max 256
+      count: 1 # Amount of particles spawned at each point
+      speed: 0.0 # Particle speed | Most particles spread out when set above 0
+      offset: # Random spread around each point
+        x: 0.0
+        y: 0.0
+        z: 0.0
+      data: # Only needed for particles that require data
+        color: "#FF5500" # Hex color | Dust and color particles | Base for `formula.r/g/b`
+        to-color: "#FFFF00" # Hex color | DUST_COLOR_TRANSITION only
+        size: 1.0 # Dust particles only
+        block: "STONE" # Block particles only (BLOCK, FALLING_DUST, ...)
+        item: "DIAMOND" # ITEM only
+    formula:
+      x: "cos(t + time * spin) * (radius + time * growth)" # X offset of each point
+      y: "time * rise" # Y offset of each point
+      z: "sin(t + time * spin) * (radius + time * growth)" # Z offset of each point
+      r: "127 + 127 * cos(t + time * 10)" # 0-255 | Red per point | Dust and color particles only | Optional
+      g: "127 + 127 * cos(t + time * 10 + 120)" # 0-255 | Green per point | Optional
+      b: "127 + 127 * cos(t + time * 10 + 240)" # 0-255 | Blue per point | Optional
+    variables:
+      radius: 0.5 # Starting radius
+      growth: 0.02 # Radius gained per tick
+      rise: 0.03 # Blocks risen per tick
+      spin: 6.0 # Degrees rotated per tick
+
+  halo: # Layer ID
+    settings: # Overrides the file `settings` for this layer only
+      anchor: "eyes"
+      anchor-offset:
+        x: 0.0
+        y: 0.5
+        z: 0.0
+      rotation:
+        facing: true
+        pitch: 90.0 # Lies flat above the head, tilting with where you look
+    particle:
+      type: "END_ROD"
+      points: 16
+    formula:
+      x: "cos(t) * 0.4"
+      y: "sin(t) * 0.4"
+      z: "sneaking * 0.3" # Built-in variable | Shifts while sneaking
+
+  sparks: # Layer ID
+    settings:
+      delay: 30 # Ticks | Starts halfway through the spiral
+      duration: 30
+    particle:
+      type: "END_ROD"
+      points: 4
+      count: 1
+      speed: 0.02
+      offset:
+        x: 0.3
+        y: 0.3
+        z: 0.3
+    formula:
+      x: "0"
+      y: "height"
+      z: "0"
+    variables:
+      height: 1.0 # Blocks above the origin

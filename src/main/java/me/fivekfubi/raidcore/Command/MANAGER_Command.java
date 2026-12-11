@@ -10,6 +10,8 @@ import me.fivekfubi.raidcore.Input.Data.REQUEST_Input;
 import me.fivekfubi.raidcore.Item.Data.DATA_Item;
 import me.fivekfubi.raidcore.Music.Data.DATA_Music;
 import me.fivekfubi.raidcore.Music.MANAGER_Music;
+import me.fivekfubi.raidcore.Particle.Data.DATA_Particle;
+import me.fivekfubi.raidcore.Particle.Data.DATA_Particle_placed;
 import me.fivekfubi.raidcore.Recipe.Data.DATA_Recipe;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -479,7 +481,7 @@ public class MANAGER_Command {
 
                 .sub_command("test").logic((sender, args, holder) -> {
                     if (sender instanceof Player player) {
-                        m_particle.play("showcase-ring", player.getLocation());
+                        m_particle.play(CORE_NAME, "Particles/showcase-full.yml", player);
                     }
                     //String lines =
                     //        "# ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗\n" +
@@ -497,6 +499,245 @@ public class MANAGER_Command {
                     //        ;
                     //m_config.append_to_config(CORE_NAME, List.of("config.yml"), lines);
                     //send_message(sender, get_command_data("raidcore").sub_commands.get("test").messages.get("success"), holder);
+                }).and()
+
+                .sub_command("particle").logic((sender, args, holder) -> {
+                    DATA_Command command_data = get_command_data("raidcore");
+                    DATA_Sub_command sub_command_data = command_data.sub_commands.get("particle");
+                    Map<String, List<String>> messages = sub_command_data.messages;
+
+                    String value_1 = args.length > 1 ? args[1].toLowerCase() : "";
+                    String value_2 = args.length > 2 ? args[2] : "";
+                    String value_3 = args.length > 3 ? args[3] : "";
+
+                    if (value_1.equals("stop")){
+                        if (value_2.equalsIgnoreCase("all")){
+                            holder.set(NKEY.input.getKey(), m_particle.stop_all());
+                            send_message(sender, messages.get("stop-all-success"), holder);
+                            return;
+                        }
+
+                        Player stop_target = value_2.isEmpty() ? (sender instanceof Player p ? p : null) : get_target(value_2);
+                        holder.set(NKEY.target.getKey(), stop_target);
+                        holder.set(NKEY.target_name.getKey(), stop_target != null ? stop_target.getName() : value_2);
+                        if (stop_target == null){
+                            send_message(sender, messages.get("target-not-found"), holder);
+                            return;
+                        }
+
+                        holder.set(NKEY.input.getKey(), m_particle.stop_owner(stop_target.getUniqueId()));
+                        send_message(sender, messages.get("stop-success"), holder);
+                        return;
+                    }
+
+                    if (value_1.equals("list")){
+                        List<DATA_Particle_placed> placed_list = new ArrayList<>(m_particle.placed_cache.values());
+                        if (placed_list.isEmpty()){
+                            send_message(sender, messages.get("list-empty"), holder);
+                            return;
+                        }
+                        placed_list.sort(Comparator.comparingInt((DATA_Particle_placed p) -> p.id.length()).thenComparing(p -> p.id));
+
+                        holder.set(NKEY.input.getKey(), placed_list.size());
+                        send_message(sender, messages.get("list-header"), holder);
+                        for (DATA_Particle_placed placed : placed_list){
+                            holder.set(NKEY.input.getKey(), placed.id);
+                            holder.set(NKEY.gui_ref.getKey(), placed.plugin + ":" + placed.path);
+                            holder.set(NKEY.entry_name.getKey(), String.format(Locale.US, "%s %.1f %.1f %.1f", placed.world, placed.x, placed.y, placed.z));
+                            send_message(sender, messages.get("list-entry"), holder);
+                        }
+                        return;
+                    }
+
+                    if (value_1.equals("remove")){
+                        holder.set(NKEY.input.getKey(), value_2);
+                        if (value_2.isEmpty()){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        send_message(sender, messages.get(m_particle.remove_placed(value_2) ? "remove-success" : "remove-missing"), holder);
+                        return;
+                    }
+
+                    if (value_1.equals("removenear")){
+                        if (!(sender instanceof Player near_player)){
+                            send_message(sender, messages.get("player-only"), holder);
+                            return;
+                        }
+                        double radius = 3.0;
+                        if (!value_2.isEmpty()){
+                            try {
+                                radius = Double.parseDouble(value_2);
+                            } catch (NumberFormatException e){
+                                holder.set(NKEY.input.getKey(), value_2);
+                                send_message(sender, messages.get("invalid-number"), holder);
+                                return;
+                            }
+                        }
+                        holder.set(NKEY.input.getKey(), m_particle.remove_placed_near(near_player.getLocation(), radius).size());
+                        send_message(sender, messages.get("removenear-success"), holder);
+                        return;
+                    }
+
+                    if (value_1.equals("place")){
+                        holder.set(NKEY.gui_ref.getKey(), value_2);
+                        if (!(sender instanceof Player place_player)){
+                            send_message(sender, messages.get("player-only"), holder);
+                            return;
+                        }
+
+                        int place_split = value_2.indexOf(':');
+                        if (place_split <= 0 || place_split == value_2.length() - 1){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        String place_plugin = value_2.substring(0, place_split);
+                        String place_path = value_2.substring(place_split + 1);
+
+                        if (m_particle.get_particle_data(place_plugin, place_path) == null){
+                            send_message(sender, messages.get("particle-not-found"), holder);
+                            return;
+                        }
+
+                        DATA_Particle_placed placed = m_particle.place(place_plugin, place_path, place_player.getLocation());
+                        holder.set(NKEY.input.getKey(), placed != null ? placed.id : "-");
+                        send_message(sender, messages.get("place-success"), holder);
+                        return;
+                    }
+
+                    if ((!value_1.equals("play") && !value_1.equals("playat")) || value_2.isEmpty()){
+                        send_message(sender, messages.get("usage"), holder);
+                        return;
+                    }
+
+                    if (value_1.equals("play")){
+                        Player target;
+                        String ref;
+                        if (value_3.isEmpty() && value_2.contains(":")){
+                            target = sender instanceof Player p ? p : null;
+                            ref = value_2;
+                        }else{
+                            target = get_target(value_2);
+                            ref = value_3;
+                        }
+
+                        holder.set(NKEY.target.getKey(), target);
+                        holder.set(NKEY.target_name.getKey(), target != null ? target.getName() : value_2);
+                        holder.set(NKEY.gui_ref.getKey(), ref);
+                        if (target == null){
+                            send_message(sender, messages.get("target-not-found"), holder);
+                            return;
+                        }
+
+                        int split = ref.indexOf(':');
+                        if (split <= 0 || split == ref.length() - 1){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        String plugin_name = ref.substring(0, split);
+                        String path = ref.substring(split + 1);
+
+                        if (m_particle.get_particle_data(plugin_name, path) == null){
+                            send_message(sender, messages.get("particle-not-found"), holder);
+                            return;
+                        }
+
+                        HOLDER particle_holder = new HOLDER();
+                        particle_holder.set(NKEY.player.getKey(), target);
+                        m_particle.play(plugin_name, path, null, target, null, particle_holder);
+                        send_message(sender, messages.get("play-success"), holder);
+                        return;
+                    }
+
+                    // playat
+                    String ref = value_2;
+                    holder.set(NKEY.gui_ref.getKey(), ref);
+                    if (args.length < 7){
+                        send_message(sender, messages.get("usage"), holder);
+                        return;
+                    }
+
+                    int split = ref.indexOf(':');
+                    if (split <= 0 || split == ref.length() - 1){
+                        send_message(sender, messages.get("usage"), holder);
+                        return;
+                    }
+                    String plugin_name = ref.substring(0, split);
+                    String path = ref.substring(split + 1);
+
+                    if (m_particle.get_particle_data(plugin_name, path) == null){
+                        send_message(sender, messages.get("particle-not-found"), holder);
+                        return;
+                    }
+
+                    holder.set(NKEY.input.getKey(), value_3);
+                    World world = Bukkit.getWorld(value_3);
+                    if (world == null){
+                        send_message(sender, messages.get("world-not-found"), holder);
+                        return;
+                    }
+
+                    double[] coordinates = new double[3];
+                    for (int i = 0; i < 3; i++){
+                        try {
+                            coordinates[i] = Double.parseDouble(args[4 + i]);
+                        } catch (NumberFormatException e){
+                            holder.set(NKEY.input.getKey(), args[4 + i]);
+                            send_message(sender, messages.get("invalid-number"), holder);
+                            return;
+                        }
+                    }
+
+                    Location location = new Location(world, coordinates[0], coordinates[1], coordinates[2]);
+                    holder.set(NKEY.input.getKey(), String.format(Locale.US, "%s %.1f %.1f %.1f", world.getName(), coordinates[0], coordinates[1], coordinates[2]));
+
+                    m_particle.play(plugin_name, path, location);
+                    send_message(sender, messages.get("playat-success"), holder);
+                }).tab_logic((player, args) -> {
+                    List<String> completions = new ArrayList<>();
+                    String action = args[1].toLowerCase();
+
+                    List<String> refs = new ArrayList<>();
+                    for (Map.Entry<String, Map<String, DATA_Particle>> plugin_entry : m_particle.particles.entrySet()) {
+                        for (String path : plugin_entry.getValue().keySet()) {
+                            refs.add(plugin_entry.getKey() + ":" + path);
+                        }
+                    }
+                    refs.sort(String.CASE_INSENSITIVE_ORDER);
+
+                    switch (args.length) {
+                        case 2 -> completions.addAll(List.of("play", "playat", "stop", "place", "remove", "removenear", "list"));
+                        case 3 -> {
+                            if (action.equals("play") || action.equals("stop")) {
+                                for (Player online_player : Bukkit.getServer().getOnlinePlayers()) {
+                                    completions.add(online_player.getName());
+                                }
+                            }
+                            switch (action) {
+                                case "stop" -> completions.add("all");
+                                case "remove" -> completions.addAll(m_particle.placed_cache.keySet());
+                                case "removenear" -> completions.addAll(List.of("3", "5", "10"));
+                                case "list" -> {}
+                                default -> completions.addAll(refs);
+                            }
+                        }
+                        case 4 -> {
+                            if (action.equals("play")) completions.addAll(refs);
+                            else if (action.equals("playat")) {
+                                for (World world : Bukkit.getWorlds()) completions.add(world.getName());
+                            }
+                        }
+                        case 5 -> {
+                            if (action.equals("playat")) completions.add(String.valueOf(player.getLocation().getBlockX()));
+                        }
+                        case 6 -> {
+                            if (action.equals("playat")) completions.add(String.valueOf(player.getLocation().getBlockY()));
+                        }
+                        case 7 -> {
+                            if (action.equals("playat")) completions.add(String.valueOf(player.getLocation().getBlockZ()));
+                        }
+                    }
+                    return completions;
                 }).and()
 
                 .sub_command("give").logic((sender, args, holder) -> {
