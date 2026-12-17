@@ -489,7 +489,7 @@ public class MANAGER_GUI_loader {
 
             ConfigurationSection actions_section = section.getConfigurationSection("actions");
             if (actions_section != null){
-                g_item.action_data = m_item.get_action_data(CORE_NAME, actions_section);
+                g_item.action_data = m_item.get_action_data(CORE_NAME, actions_section, path_string);
             }
 
             ItemMeta meta = g_item.item.getItemMeta();

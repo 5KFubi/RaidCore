@@ -1,7 +1,5 @@
 package me.fivekfubi.raidcore.Item.Data.Action;
 
-import me.fivekfubi.raidcore.Economy.Data.ECO_Price;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,7 +11,7 @@ public class DATA_Action_State implements Cloneable{
     public List<String> chance_reroll_fail;
 
     public List<String> cancel_events;
-    public ECO_Price price_data;
+    public String transaction;
     public DATA_Action_Condition conditions;
 
     @Override
@@ -27,10 +25,6 @@ public class DATA_Action_State implements Cloneable{
 
             if (this.cancel_events != null) {
                 copy.cancel_events = new ArrayList<>(this.cancel_events);
-            }
-
-            if (this.price_data != null) {
-                copy.price_data = this.price_data.clone();
             }
 
             if (this.conditions != null) {

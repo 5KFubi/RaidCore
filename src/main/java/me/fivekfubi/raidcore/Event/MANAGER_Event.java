@@ -1,7 +1,12 @@
 package me.fivekfubi.raidcore.Event;
 
+import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
 import com.destroystokyo.paper.event.player.PlayerElytraBoostEvent;
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+import io.papermc.paper.event.player.PlayerTradeEvent;
+import me.fivekfubi.raidcore.GUI.Data.GUI_Inventory;
 import me.fivekfubi.raidcore.Holder.HOLDER;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action_Condition;
@@ -18,11 +23,18 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.inventory.BrewEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.FurnaceExtractEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
+import org.bukkit.event.vehicle.VehicleExitEvent;
 import org.bukkit.inventory.BrewerInventory;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
@@ -37,7 +49,7 @@ import static me.fivekfubi.raidcore.RaidCore.*;
 public class MANAGER_Event implements Listener {
 
     public final Set<UUID> gui_drop_events = new HashSet<>();
-    public final Map<UUID, PlayerDropItemEvent> drop_events = new HashMap<>();
+    public final Map<UUID, Integer> last_drop_tick = new HashMap<>();
 
     public boolean sneaking(Entity entity) {
         return entity instanceof Player p ? p.isSneaking() : entity.getPose() == Pose.SNEAKING;
@@ -48,31 +60,23 @@ public class MANAGER_Event implements Listener {
 
     @EventHandler
     public void onDrop(PlayerDropItemEvent event){
-        drop_events.put(event.getPlayer().getUniqueId(), event);
+        Player player = event.getPlayer();
+        last_drop_tick.put(player.getUniqueId(), Bukkit.getCurrentTick());
 
-        Bukkit.getScheduler().runTask(CORE, () -> {
-            Player player = event.getPlayer();
-            UUID player_uuid = player.getUniqueId();
+        boolean sneak = player.isSneaking();
+        boolean sprint = player.isSprinting();
 
-            boolean sneak = player.isSneaking();
-            boolean sprint = player.isSprinting();
+        Set<String> event_actions = new HashSet<>();
+        Set<Entity> event_targets = new HashSet<>();
+        Set<Block> event_blocks = new HashSet<>();
 
-            Set<String> event_actions = new HashSet<>();
-            Set<Entity> event_targets = new HashSet<>();
-            Set<Block> event_blocks = new HashSet<>();
+        event_targets.add(event.getItemDrop());
 
-            if (drop_events.containsKey(player_uuid)) {
-                Entity dropped = event.getItemDrop();
-                event_targets.add(dropped);
+        event_actions.add(DROP_ITEM);
+        if (sneak) event_actions.add(SNEAK_DROP_ITEM);
+        if (sprint) event_actions.add(SPRINT_DROP_ITEM);
 
-                event_actions.add(DROP_ITEM);
-                if (sneak) event_actions.add(SNEAK_DROP_ITEM);
-                if (sprint) event_actions.add(SPRINT_DROP_ITEM);
-
-                event.setCancelled(handle_actions(player, event.getEventName(), event_actions, event_targets, event_blocks, event, event.isCancelled(), event.getItemDrop().getItemStack()));
-                return;
-            }
-        });
+        event.setCancelled(handle_actions(player, event.getEventName(), event_actions, event_targets, event_blocks, event, event.isCancelled(), event.getItemDrop().getItemStack()));
     }
 
     @EventHandler
@@ -110,19 +114,6 @@ public class MANAGER_Event implements Listener {
         Set<Entity> event_targets = new HashSet<>();
         Set<Block> event_blocks = new HashSet<>();
 
-        if (drop_events.containsKey(player_uuid)) {
-            PlayerDropItemEvent drop_event = drop_events.remove(player_uuid);
-            Entity dropped = drop_event.getItemDrop();
-            event_targets.add(dropped);
-
-            event_actions.add(DROP_ITEM);
-            if (sneak) event_actions.add(SNEAK_DROP_ITEM);
-            if (sprint) event_actions.add(SPRINT_DROP_ITEM);
-
-            event.setCancelled(handle_actions(player, event.getEventName(), event_actions, event_targets, event_blocks, event, event.useItemInHand() == Event.Result.DENY, drop_event.getItemDrop().getItemStack()));
-            return;
-        }
-
         // [PHANTOM-DROP GUARD] ---------------------------------------------------------------
         // dropping an item while not aiming at a block makes the client send an arm-swing packet
         // the server also reads it as a LEFT_CLICK_AIR/RIGHT_CLICK_AIR interact for some ungodly reason
@@ -132,10 +123,11 @@ public class MANAGER_Event implements Listener {
         //   (and no, using event priority does NOT work because of course it doesn't)
         if (event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_AIR
                 || event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR){
-            if (drop_events.containsKey(player_uuid)) {
-                event.setUseItemInHand(Event.Result.DENY);
-            }
-            Bukkit.getScheduler().runTask(CORE, () -> on_interact_delayed(event, player, player_uuid, sneak, sprint));
+            int interact_tick = Bukkit.getCurrentTick();
+            Integer drop_tick = last_drop_tick.get(player_uuid);
+            if (drop_tick != null && drop_tick == interact_tick) return;
+
+            Bukkit.getScheduler().runTask(CORE, () -> on_interact_delayed(event, player, player_uuid, sneak, sprint, interact_tick));
             return;
         }
 
@@ -194,23 +186,13 @@ public class MANAGER_Event implements Listener {
         if (interact_cancelled) event.setCancelled(true);
     }
 
-    public void on_interact_delayed(PlayerInteractEvent event, Player player, UUID player_uuid, boolean sneak, boolean sprint){
+    public void on_interact_delayed(PlayerInteractEvent event, Player player, UUID player_uuid, boolean sneak, boolean sprint, int interact_tick){
         Set<String> event_actions = new HashSet<>();
         Set<Entity> event_targets = new HashSet<>();
         Set<Block> event_blocks = new HashSet<>();
 
-        if (drop_events.containsKey(player_uuid)) {
-            PlayerDropItemEvent drop_event = drop_events.remove(player_uuid);
-            Entity dropped = drop_event.getItemDrop();
-            event_targets.add(dropped);
-
-            event_actions.add(DROP_ITEM);
-            if (sneak) event_actions.add(SNEAK_DROP_ITEM);
-            if (sprint) event_actions.add(SPRINT_DROP_ITEM);
-
-            handle_actions(player, event.getEventName(), event_actions, event_targets, event_blocks, event, event.useItemInHand() == Event.Result.DENY, drop_event.getItemDrop().getItemStack());
-            return;
-        }
+        Integer drop_tick = last_drop_tick.get(player_uuid);
+        if (drop_tick != null && drop_tick == interact_tick) return;
 
         if (event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_AIR){
             event_actions.add(LEFT_CLICK);
@@ -248,9 +230,23 @@ public class MANAGER_Event implements Listener {
     //    event.setCancelled(handle_actions(player, event.getEventName(), event_actions));
     //}
     @EventHandler
+    public void onHologramAttack(PrePlayerAttackEntityEvent event){
+        Entity target = event.getAttacked();
+        if (!m_hologram.is_hitbox(target)) return;
+
+        event.setCancelled(true);
+        m_hologram.handle_click(event.getPlayer(), target, true);
+    }
+
+    @EventHandler
     public void onInteractEntity(PlayerInteractEntityEvent event){
         Player player = event.getPlayer();
         Entity target = event.getRightClicked();
+        if (m_hologram.is_hitbox(target)){
+            event.setCancelled(true);
+            if (event.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) m_hologram.handle_click(player, target, false);
+            return;
+        }
         boolean sneak = player.isSneaking();
         boolean sprint = player.isSprinting();
 
@@ -392,13 +388,16 @@ public class MANAGER_Event implements Listener {
 
                 event_actions.add(LEFT_CLICK);
                 event_actions.add(LEFT_CLICK_ENTITY);
+                event_actions.add(DEAL_DAMAGE);
                 if (sneak) {
                     event_actions.add(SNEAK_LEFT_CLICK);
                     event_actions.add(SNEAK_LEFT_CLICK_ENTITY);
+                    event_actions.add(SNEAK_DEAL_DAMAGE);
                 }
                 if (sprint) {
                     event_actions.add(SPRINT_LEFT_CLICK);
                     event_actions.add(SPRINT_LEFT_CLICK_ENTITY);
+                    event_actions.add(SPRINT_DEAL_DAMAGE);
                 }
 
                 edbe.setCancelled(handle_actions(player, event.getEventName(), event_actions, event_targets, null, event, event.isCancelled()));
@@ -409,11 +408,14 @@ public class MANAGER_Event implements Listener {
                 event_targets.add(edbe.getEntity());
 
                 event_actions.add(PROJECTILE_DAMAGE_ENTITY);
+                event_actions.add(DEAL_DAMAGE);
                 if (sneak) {
                     event_actions.add(SNEAK_PROJECTILE_DAMAGE_ENTITY);
+                    event_actions.add(SNEAK_DEAL_DAMAGE);
                 }
                 if (sprint) {
                     event_actions.add(SPRINT_PROJECTILE_DAMAGE_ENTITY);
+                    event_actions.add(SPRINT_DEAL_DAMAGE);
                 }
 
                 edbe.setCancelled(handle_actions(player, event.getEventName(), event_actions, event_targets, null, event, event.isCancelled()));
@@ -436,6 +438,9 @@ public class MANAGER_Event implements Listener {
         }
 
         victim_actions.add(TAKE_DAMAGE);
+        if (event.getFinalDamage() >= player.getHealth()){
+            victim_actions.add(DEATH);
+        }
         if (sneak){
             victim_actions.add(SNEAK_TAKE_DAMAGE);
         }
@@ -534,6 +539,12 @@ public class MANAGER_Event implements Listener {
     public void onPlayerMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
+
+        if (!has_move_interest(player)) {
+            move_last_position.remove(uuid);
+            move_last_look.remove(uuid);
+            return;
+        }
         boolean sneak = player.isSneaking();
         boolean sprint = player.isSprinting();
 
@@ -579,6 +590,9 @@ public class MANAGER_Event implements Listener {
         UUID uuid = player.getUniqueId();
         move_last_position.remove(uuid);
         move_last_look.remove(uuid);
+        last_drop_tick.remove(uuid);
+        m_message.clear_player(uuid);
+        m_hologram.remove_owner(uuid);
 
         Set<String> event_actions = new HashSet<>();
         Set<Entity> event_targets = new HashSet<>();
@@ -969,6 +983,390 @@ public class MANAGER_Event implements Listener {
         event.setCancelled(handle_actions(player, event.getEventName(), event_actions, event_targets, event_blocks, event, event.isCancelled()));
     }
 
+    // [HOLD / UNHOLD] --------------------------------------------------------------------------------------------
+    @EventHandler
+    public void onItemHeld(PlayerItemHeldEvent event) {
+        Player player = event.getPlayer();
+        ItemStack previous_item = player.getInventory().getItem(event.getPreviousSlot());
+        ItemStack new_item = player.getInventory().getItem(event.getNewSlot());
+        boolean cancelled = event.isCancelled();
+
+        if (previous_item != null && !previous_item.isEmpty()) {
+            Set<String> event_actions = new HashSet<>();
+            event_actions.add(UNHOLD_ITEM);
+            cancelled = handle_actions(player, event.getEventName(), event_actions, null, null, event, cancelled, previous_item);
+        }
+        if (!cancelled && new_item != null && !new_item.isEmpty()) {
+            Set<String> event_actions = new HashSet<>();
+            event_actions.add(HOLD_ITEM);
+            cancelled = handle_actions(player, event.getEventName(), event_actions, null, null, event, cancelled, new_item);
+        }
+
+        event.setCancelled(cancelled);
+    }
+
+    // [EQUIP / UNEQUIP ARMOR] ------------------------------------------------------------------------------------
+    @EventHandler
+    public void onArmorChange(PlayerArmorChangeEvent event) {
+        Player player = event.getPlayer();
+        ItemStack old_item = event.getOldItem();
+        ItemStack new_item = event.getNewItem();
+
+        if (old_item != null && !old_item.isEmpty()) {
+            Set<String> event_actions = new HashSet<>();
+            event_actions.add(UNEQUIP_ARMOR);
+            handle_actions(player, event.getEventName(), event_actions, null, null, event, false, old_item);
+        }
+        if (new_item != null && !new_item.isEmpty()) {
+            Set<String> event_actions = new HashSet<>();
+            event_actions.add(EQUIP_ARMOR);
+            handle_actions(player, event.getEventName(), event_actions, null, null, event, false, new_item);
+        }
+    }
+
+    // [ITEM BREAK / MEND] ----------------------------------------------------------------------------------------
+    @EventHandler
+    public void onItemBreak(PlayerItemBreakEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(ITEM_BREAK);
+
+        handle_actions(event.getPlayer(), event.getEventName(), event_actions, null, null, event, false, event.getBrokenItem());
+    }
+
+    @EventHandler
+    public void onItemMend(PlayerItemMendEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Entity> event_targets = new HashSet<>();
+
+        event_targets.add(event.getExperienceOrb());
+        event_actions.add(ITEM_MEND);
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, event_targets, null, event, event.isCancelled(), event.getItem()));
+    }
+
+    // [CRAFT / ENCHANT / FURNACE] --------------------------------------------------------------------------------
+    @EventHandler
+    public void onCraftItem(CraftItemEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+
+        ItemStack result = event.getCurrentItem();
+        if (result == null || result.isEmpty()) result = event.getRecipe().getResult();
+
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(CRAFT_ITEM);
+
+        event.setCancelled(handle_actions(player, event.getEventName(), event_actions, null, null, event, event.isCancelled(), result));
+    }
+
+    @EventHandler
+    public void onEnchantItem(EnchantItemEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Block> event_blocks = new HashSet<>();
+
+        event_blocks.add(event.getEnchantBlock());
+        event_actions.add(ENCHANT_ITEM);
+
+        event.setCancelled(handle_actions(event.getEnchanter(), event.getEventName(), event_actions, null, event_blocks, event, event.isCancelled(), event.getItem()));
+    }
+
+    @EventHandler
+    public void onFurnaceExtract(FurnaceExtractEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Block> event_blocks = new HashSet<>();
+
+        event_blocks.add(event.getBlock());
+        event_actions.add(FURNACE_EXTRACT);
+
+        handle_actions(event.getPlayer(), event.getEventName(), event_actions, null, event_blocks, event, false, new ItemStack(event.getItemType(), Math.max(1, event.getItemAmount())));
+    }
+
+    // [TELEPORT / CHANGE WORLD] ----------------------------------------------------------------------------------
+    @EventHandler
+    public void onTeleport(PlayerTeleportEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(TELEPORT);
+        switch (event.getCause()) {
+            case ENDER_PEARL -> event_actions.add(ENDER_PEARL_TELEPORT);
+            case CONSUMABLE_EFFECT -> event_actions.add(CONSUMABLE_EFFECT_TELEPORT);
+            case COMMAND -> event_actions.add(COMMAND_TELEPORT);
+            default -> {
+            }
+        }
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, event, event.isCancelled()));
+    }
+
+    @EventHandler
+    public void onChangedWorld(PlayerChangedWorldEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(CHANGE_WORLD);
+
+        handle_actions(event.getPlayer(), event.getEventName(), event_actions, event, false);
+    }
+
+    // [HEAL] -----------------------------------------------------------------------------------------------------
+    @EventHandler
+    public void onRegainHealth(EntityRegainHealthEvent event) {
+        if (!(event.getEntity() instanceof LivingEntity entity)) return;
+
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(HEAL);
+
+        event.setCancelled(handle_actions(entity, event.getEventName(), event_actions, event, event.isCancelled()));
+    }
+
+    // [EXP / LEVEL] ----------------------------------------------------------------------------------------------
+    @EventHandler
+    public void onExpChange(PlayerExpChangeEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(EXP_GAIN);
+
+        handle_actions(event.getPlayer(), event.getEventName(), event_actions, event, false);
+    }
+
+    @EventHandler
+    public void onLevelChange(PlayerLevelChangeEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(LEVEL_CHANGE);
+        if (event.getNewLevel() > event.getOldLevel()) {
+            event_actions.add(LEVEL_UP);
+        } else if (event.getNewLevel() < event.getOldLevel()) {
+            event_actions.add(LEVEL_DOWN);
+        }
+
+        handle_actions(event.getPlayer(), event.getEventName(), event_actions, event, false);
+    }
+
+    // [INVENTORY OPEN / CLOSE] -----------------------------------------------------------------------------------
+    @EventHandler
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) return;
+        if (event.getInventory().getHolder() instanceof GUI_Inventory) return;
+
+        Set<String> event_actions = new HashSet<>();
+        Set<Block> event_blocks = new HashSet<>();
+
+        Location location = event.getInventory().getLocation();
+        if (location != null) event_blocks.add(location.getBlock());
+        event_actions.add(INVENTORY_OPEN);
+
+        event.setCancelled(handle_actions(player, event.getEventName(), event_actions, null, event_blocks, event, event.isCancelled()));
+    }
+
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) return;
+        if (event.getInventory().getHolder() instanceof GUI_Inventory) return;
+
+        Set<String> event_actions = new HashSet<>();
+        Set<Block> event_blocks = new HashSet<>();
+
+        Location location = event.getInventory().getLocation();
+        if (location != null) event_blocks.add(location.getBlock());
+        event_actions.add(INVENTORY_CLOSE);
+
+        handle_actions(player, event.getEventName(), event_actions, null, event_blocks, event, false);
+    }
+
+    // [VEHICLE / TOTEM / RIPTIDE / BUCKET] -----------------------------------------------------------------------
+    @EventHandler
+    public void onVehicleEnter(VehicleEnterEvent event) {
+        if (!(event.getEntered() instanceof LivingEntity entity)) return;
+
+        Set<String> event_actions = new HashSet<>();
+        Set<Entity> event_targets = new HashSet<>();
+
+        event_targets.add(event.getVehicle());
+        event_actions.add(VEHICLE_ENTER);
+
+        event.setCancelled(handle_actions(entity, event.getEventName(), event_actions, event_targets, event, event.isCancelled()));
+    }
+
+    @EventHandler
+    public void onVehicleExit(VehicleExitEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Entity> event_targets = new HashSet<>();
+
+        event_targets.add(event.getVehicle());
+        event_actions.add(VEHICLE_EXIT);
+
+        event.setCancelled(handle_actions(event.getExited(), event.getEventName(), event_actions, event_targets, event, event.isCancelled()));
+    }
+
+    @EventHandler
+    public void onTotemUse(EntityResurrectEvent event) {
+        if (event.isCancelled()) return; // called cancelled when the entity has no totem
+
+        LivingEntity entity = event.getEntity();
+        EntityEquipment equipment = entity.getEquipment();
+        ItemStack totem = null;
+        if (equipment != null) {
+            totem = equipment.getItemInMainHand().getType() == Material.TOTEM_OF_UNDYING
+                    ? equipment.getItemInMainHand()
+                    : equipment.getItemInOffHand();
+        }
+
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(TOTEM_USE);
+
+        event.setCancelled(handle_actions(entity, event.getEventName(), event_actions, null, null, event, false, totem));
+    }
+
+    @EventHandler
+    public void onRiptide(PlayerRiptideEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(RIPTIDE);
+
+        handle_actions(event.getPlayer(), event.getEventName(), event_actions, null, null, event, false, event.getItem());
+    }
+
+    @EventHandler
+    public void onBucketFill(PlayerBucketFillEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Block> event_blocks = new HashSet<>();
+
+        event_blocks.add(event.getBlockClicked());
+        event_actions.add(BUCKET_FILL);
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, null, event_blocks, event, event.isCancelled(), event.getPlayer().getInventory().getItem(event.getHand())));
+    }
+
+    @EventHandler
+    public void onBucketEmpty(PlayerBucketEmptyEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Block> event_blocks = new HashSet<>();
+
+        event_blocks.add(event.getBlock());
+        event_actions.add(BUCKET_EMPTY);
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, null, event_blocks, event, event.isCancelled(), event.getPlayer().getInventory().getItem(event.getHand())));
+    }
+
+    // [CHAT / COMMAND / ADVANCEMENT] -----------------------------------------------------------------------------
+    @EventHandler
+    public void onChat(AsyncChatEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(CHAT);
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, event, event.isCancelled()));
+    }
+
+    @EventHandler
+    public void onCommandUse(PlayerCommandPreprocessEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(COMMAND_USE);
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, event, event.isCancelled()));
+    }
+
+    @EventHandler
+    public void onAdvancement(PlayerAdvancementDoneEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        event_actions.add(ADVANCEMENT);
+
+        handle_actions(event.getPlayer(), event.getEventName(), event_actions, event, false);
+    }
+
+    // [TRADE / BED / TAME / BREED / SHEAR] -----------------------------------------------------------------------
+    @EventHandler
+    public void onVillagerTrade(PlayerTradeEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Entity> event_targets = new HashSet<>();
+
+        event_targets.add(event.getVillager());
+        event_actions.add(VILLAGER_TRADE);
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, event_targets, null, event, event.isCancelled(), event.getTrade().getResult()));
+    }
+
+    @EventHandler
+    public void onBedEnter(PlayerBedEnterEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Block> event_blocks = new HashSet<>();
+
+        event_blocks.add(event.getBed());
+        event_actions.add(BED_ENTER);
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, null, event_blocks, event, event.isCancelled()));
+    }
+
+    @EventHandler
+    public void onBedLeave(PlayerBedLeaveEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Block> event_blocks = new HashSet<>();
+
+        event_blocks.add(event.getBed());
+        event_actions.add(BED_LEAVE);
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, null, event_blocks, event, event.isCancelled()));
+    }
+
+    @EventHandler
+    public void onTame(EntityTameEvent event) {
+        if (!(event.getOwner() instanceof Player player)) return;
+
+        Set<String> event_actions = new HashSet<>();
+        Set<Entity> event_targets = new HashSet<>();
+
+        event_targets.add(event.getEntity());
+        event_actions.add(TAME);
+
+        event.setCancelled(handle_actions(player, event.getEventName(), event_actions, event_targets, event, event.isCancelled()));
+    }
+
+    @EventHandler
+    public void onBreed(EntityBreedEvent event) {
+        LivingEntity breeder = event.getBreeder();
+        if (breeder == null) return;
+
+        Set<String> event_actions = new HashSet<>();
+        Set<Entity> event_targets = new HashSet<>();
+
+        event_targets.add(event.getEntity());
+        event_targets.add(event.getMother());
+        event_targets.add(event.getFather());
+        event_actions.add(BREED);
+
+        event.setCancelled(handle_actions(breeder, event.getEventName(), event_actions, event_targets, null, event, event.isCancelled(), event.getBredWith()));
+    }
+
+    @EventHandler
+    public void onShear(PlayerShearEntityEvent event) {
+        Set<String> event_actions = new HashSet<>();
+        Set<Entity> event_targets = new HashSet<>();
+
+        event_targets.add(event.getEntity());
+        event_actions.add(SHEAR);
+
+        event.setCancelled(handle_actions(event.getPlayer(), event.getEventName(), event_actions, event_targets, null, event, event.isCancelled(), event.getItem()));
+    }
+
+    // [MOVE EARLY EXIT] ------------------------------------------------------------------------------------------
+    public static final List<String> MOVE_ACTIONS = List.of(WALK, SNEAK_WALK, SPRINT_WALK, LOOK, SNEAK_LOOK, SPRINT_LOOK);
+
+    public boolean has_move_interest(Player player) {
+        if (!registered_listeners.getOrDefault("*", Collections.emptyList()).isEmpty()) return true;
+        for (String action : MOVE_ACTIONS) {
+            if (!registered_listeners.getOrDefault(action, Collections.emptyList()).isEmpty()) return true;
+        }
+
+        ItemStack item = player.getInventory().getItemInMainHand();
+        if (!item.hasItemMeta()) return false;
+
+        PersistentDataContainer container = item.getItemMeta().getPersistentDataContainer();
+        String plugin_name = container.get(NKEY.file_plugin, PersistentDataType.STRING);
+        String file_path = container.get(NKEY.file_path, PersistentDataType.STRING);
+        if (plugin_name == null || file_path == null) return false;
+
+        DATA_Item item_data = m_item.get_item_data(plugin_name, file_path);
+        if (item_data == null || item_data.action_data == null) return false;
+
+        for (String action : MOVE_ACTIONS) {
+            if (item_data.action_data.action_event.containsKey(action)) return true;
+        }
+        return false;
+    }
+
     public boolean handle_actions(LivingEntity player, String event_type, Set<String> actions, Event event, boolean was_cancelled){
         return handle_actions(player, event_type, actions, null, null, event, was_cancelled);
     }
@@ -1073,6 +1471,7 @@ public class MANAGER_Event implements Listener {
                     );
                     continue;
                 }
+                if (!m_transaction.charge(plugin_name, player, state.transaction, holder)) continue;
                 //
                 m_cooldown.add_cooldown(plugin_name, player_uuid, resolved, resolved.cooldown);
 

@@ -421,7 +421,7 @@ public class MANAGER_Dialogue implements Listener {
         Dialogue_Hook_Context click_context = fire_hook(EVENT_TYPE.DIALOG_CLICK, player, plugin_name, path_string, event, hook_data);
         if (click_context.cancelled) return;
 
-        if (m_input.pending.containsKey(uuid)) {
+        if (m_input.pending_dialogues.get(uuid) == data) {
             if (MANAGER_Input.EXIT_BUTTON.equals(button_id)) {
                 Dialogue_Entry opened_entry = open_dialogues.get(uuid);
                 Map<String, Object> prefill = opened_entry != null ? opened_entry.prefill() : null;
@@ -560,6 +560,7 @@ public class MANAGER_Dialogue implements Listener {
                     m_executable.execute(plugin_name, player, cooldown_branch.self_use, event_type, null, null, cooldown_branch.then, holder);
                     continue;
                 }
+                if (!m_transaction.charge(plugin_name, player, state.transaction, holder)) continue;
                 m_cooldown.add_cooldown(plugin_name, player_uuid, resolved, resolved.cooldown);
 
                 m_executable.execute(plugin_name, player, resolved.self_use, event_type, null, null, resolved.then, holder);

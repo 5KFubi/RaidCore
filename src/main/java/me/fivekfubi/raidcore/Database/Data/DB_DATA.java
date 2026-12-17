@@ -3,8 +3,10 @@ package me.fivekfubi.raidcore.Database.Data;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.Connection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 public class DB_DATA {
     public Connection connection = null;
@@ -17,6 +19,9 @@ public class DB_DATA {
     public Class<?> data_class = null;
     public Map<String, ?> original_instance = null;
     public java.lang.reflect.Field id_field = null;
+
+    public final Set<String> failed_ids = new HashSet<>();
+    public boolean load_failed = false;
 
     public JavaPlugin plugin = null;
     public String database_name = null;

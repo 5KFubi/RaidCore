@@ -4,6 +4,7 @@ import me.fivekfubi.raidcore.GUI.Data.GUI_Inventory;
 import me.fivekfubi.raidcore.GUI.MANAGER_GUI;
 import me.fivekfubi.raidcore.Holder.HOLDER;
 import me.fivekfubi.raidcore.Config.Data.DATA_Config;
+import me.fivekfubi.raidcore.Variable.MANAGER_Variable;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -463,8 +464,17 @@ public class MANAGER_Placeholder {
         register_placeholder("%storage-viewers%", (holder) -> String.valueOf(holder.get(NKEY.storage_viewers.getKey(), Object.class, "null")));
         register_placeholder("%storage-item%", (holder) -> String.valueOf(holder.get(NKEY.storage_item.getKey(), Object.class, "null")));
         register_placeholder("%storage-amount%", (holder) -> String.valueOf(holder.get(NKEY.storage_amount.getKey(), Object.class, "null")));
+        register_placeholder("%currency-name%", (holder) -> String.valueOf(holder.get("currency-name", Object.class, "null")));
+        register_placeholder("%currency-symbol%", (holder) -> String.valueOf(holder.get("currency-symbol", Object.class, "null")));
+        register_placeholder("%currency-amount%", (holder) -> String.valueOf(holder.get("currency-amount", Object.class, "null")));
+        register_placeholder("%transaction-missing%", (holder) -> String.valueOf(holder.get("transaction-missing", Object.class, "")));
         register_placeholder("%input%", (holder) -> String.valueOf(holder.get(NKEY.input.getKey(), Object.class, "null")));
         register_prefix_placeholder("input-", (key, holder) -> holder.get("input-" + key, Object.class, null));
+        register_prefix_placeholder("var-", (key, holder) -> {
+            Player player = holder.get(NKEY.player.getKey(), Player.class, null);
+            return m_variable.get_variable(player != null ? player.getUniqueId().toString() : null, key);
+        });
+        register_prefix_placeholder("gvar-", (key, holder) -> m_variable.get_variable(MANAGER_Variable.GLOBAL_OWNER, key));
         register_prefix_placeholder("music-", (key, holder) -> holder.get("music-" + key, Object.class, null));
 
         register_placeholder("%admin-gui-id%", (holder) -> String.valueOf(holder.get(NKEY.admin_gui_id.getKey(), Object.class, "null")));
@@ -502,18 +512,6 @@ public class MANAGER_Placeholder {
         register_placeholder("%admin-particle-layers%", (holder) -> String.valueOf(holder.get(NKEY.admin_particle_layers.getKey(), Object.class, "null")));
         register_placeholder("%entry-name%", (holder) -> String.valueOf(holder.get(NKEY.entry_name.getKey(), Object.class, "null")));
         register_placeholder("%gui-ref%", (holder) -> String.valueOf(holder.get(NKEY.gui_ref.getKey(), Object.class, "null")));
-
-        register_placeholder("%protection-fuel-price-money", (holder) -> {
-            return "0";
-        });
-
-        register_placeholder("%upgrade-price-money", (holder) -> {
-            return "0";
-        });
-
-        register_placeholder("%upgrade-price-items", (holder) -> {
-            return "0";
-        });
     }
 
     public void register_message_placeholders(String plugin_name, String path) {
@@ -850,6 +848,7 @@ public class MANAGER_Placeholder {
 
     public Collection<String> resolve_values(String name, HOLDER holder) {
         HANDLER_Placeholder handler = get_placeholder_handler("%" + name + "%");
+        if (handler == null) handler = find_handler("%" + name + "%");
         if (handler == null) return List.of();
 
         Object value = handler.handle(holder);

@@ -1,15 +1,20 @@
 package me.fivekfubi.raidcore.Executable;
 
+import me.fivekfubi.raidcore.Executable.Data.DATA_Executable_args;
+import me.fivekfubi.raidcore.Executable.Data.DATA_Executable_slot;
 import me.fivekfubi.raidcore.GUI.Data.GUI_Inventory;
 import me.fivekfubi.raidcore.GUI.Data.GUI_Item;
 import me.fivekfubi.raidcore.GUI.MANAGER_GUI;
 import me.fivekfubi.raidcore.Holder.HOLDER;
+import me.fivekfubi.raidcore.Message.MANAGER_Message;
 import me.fivekfubi.raidcore.Music.Data.DATA_Music;
 import me.fivekfubi.raidcore.Music.MANAGER_Music;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.sound.Sound;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -21,6 +26,7 @@ import org.bukkit.util.Vector;
 
 import java.util.*;
 
+import static me.fivekfubi.raidcore.Executable.Data.DATA_Executable_slot.*;
 import static me.fivekfubi.raidcore.RaidCore.*;
 
 public class MANAGER_Executable {
@@ -28,6 +34,83 @@ public class MANAGER_Executable {
     public final String FLAG_self_send = "--s";
     public final String FLAG_chance = "--c";
     public final String FLAG_delay = "--d";
+
+    public final DATA_Executable_slot[] SLOTS_title = {
+            positional_slot("fade-in", INTEGER),
+            positional_slot("stay", INTEGER),
+            positional_slot("fade-out", INTEGER),
+            keyed_slot("title"),
+            keyed_slot("subtitle")
+    };
+    public final DATA_Executable_slot[] SLOTS_actionbar = {
+            positional_slot("duration", INTEGER),
+            keyed_slot("refresh"),
+            keyed_slot("text")
+    };
+    public final DATA_Executable_slot[] SLOTS_bossbar = {
+            positional_slot("duration", INTEGER),
+            positional_slot("color", val -> m_message.get_bossbar_color(val) != null),
+            positional_slot("overlay", val -> m_message.get_bossbar_overlay(val) != null),
+            positional_slot("progress", val -> NUMBER.test(val) || val.equalsIgnoreCase("drain") || val.equalsIgnoreCase("fill")),
+            keyed_slot("id"),
+            keyed_slot("refresh"),
+            keyed_slot("flags"),
+            keyed_slot("text")
+    };
+    public final DATA_Executable_slot[] SLOTS_bossbar_remove = {
+            positional_slot("id", ANY)
+    };
+    public final DATA_Executable_slot[] SLOTS_teleport = {
+            positional_slot("x", COORDINATE),
+            positional_slot("y", COORDINATE),
+            positional_slot("z", COORDINATE),
+            positional_slot("world", val -> Bukkit.getWorld(val) != null),
+            positional_slot("yaw", COORDINATE),
+            positional_slot("pitch", COORDINATE)
+    };
+    public final DATA_Executable_slot[] SLOTS_velocity = {
+            positional_slot("x", NUMBER_OR_PLACEHOLDER),
+            positional_slot("y", NUMBER_OR_PLACEHOLDER),
+            positional_slot("z", NUMBER_OR_PLACEHOLDER),
+            keyed_slot("forward"),
+            keyed_slot("up"),
+            keyed_slot("right"),
+            keyed_slot("max-speed"),
+            keyed_slot("flat")
+    };
+    public final DATA_Executable_slot[] SLOTS_var_set = {
+            positional_slot("name", ANY),
+            keyed_slot("value"),
+            keyed_slot("global")
+    };
+    public final DATA_Executable_slot[] SLOTS_var_add = {
+            positional_slot("name", ANY),
+            positional_slot("amount", NUMBER_OR_PLACEHOLDER),
+            keyed_slot("min"),
+            keyed_slot("max"),
+            keyed_slot("default"),
+            keyed_slot("global")
+    };
+    public final DATA_Executable_slot[] SLOTS_var_remove = {
+            positional_slot("name", ANY),
+            keyed_slot("global")
+    };
+    public final DATA_Executable_slot[] SLOTS_hologram = {
+            positional_slot("ref", ANY),
+            positional_slot("duration", INTEGER),
+            keyed_slot("id"),
+            keyed_slot("follow"),
+            keyed_slot("private"),
+            keyed_slot("x"),
+            keyed_slot("y"),
+            keyed_slot("z"),
+            keyed_slot("world"),
+            keyed_slot("yaw"),
+            keyed_slot("pitch")
+    };
+    public final DATA_Executable_slot[] SLOTS_hologram_remove = {
+            positional_slot("id", ANY)
+    };
 
     public void execute(
             String plugin_name,
@@ -101,183 +184,451 @@ public class MANAGER_Executable {
         Location target_location = target.getLocation();
 
         switch (tag){
-                    case "message" -> {
-                        target.sendMessage(m_placeholder.replace_placeholders_component(to_execute, holder));
+            case "message" -> {
+                target.sendMessage(m_placeholder.replace_placeholders_component(to_execute, holder));
+            }
+            case "title" -> {
+                if (target instanceof Player player) {
+                    HOLDER title_holder = holder != null ? holder : new HOLDER();
+                    DATA_Executable_args args = DATA_Executable_args.parse(to_execute, true, SLOTS_title);
+
+                    String title = args.text;
+                    String subtitle = "";
+                    int separator = args.text.indexOf('|');
+                    if (separator != -1) {
+                        title = args.text.substring(0, separator).trim();
+                        subtitle = args.text.substring(separator + 1).trim();
                     }
-                    case "command" -> {
-                        if (!to_execute.isEmpty()){
-                            to_execute = to_execute
-                                    .replace("%target-name%", target.getName())
-                                    .replace("%target-uuid%", target.getUniqueId().toString())
-                                    .replace("%location-x%", String.valueOf(target.getLocation().getX()))
-                                    .replace("%location-y%", String.valueOf(target.getLocation().getY()))
-                                    .replace("%location-z%", String.valueOf(target.getLocation().getZ()))
-                            ;
+                    title = args.get_raw("title", title);
+                    subtitle = args.get_raw("subtitle", subtitle);
+
+                    long fade_in = args.get_int("fade-in", 10, title_holder);
+                    long stay = args.get_int("stay", 70, title_holder);
+                    long fade_out = args.get_int("fade-out", 20, title_holder);
+                    m_message.show_title(player, title, subtitle, fade_in, stay, fade_out, title_holder);
+                }
+            }
+            case "actionbar" -> {
+                if (target instanceof Player player) {
+                    HOLDER actionbar_holder = holder != null ? holder : new HOLDER();
+                    DATA_Executable_args args = DATA_Executable_args.parse(to_execute, true, SLOTS_actionbar);
+
+                    String text = args.get_raw("text", args.text);
+                    long duration = args.get_int("duration", 0, actionbar_holder) * 20L;
+                    long refresh = args.get_int("refresh", (int) MANAGER_Message.ACTIONBAR_REFRESH, actionbar_holder);
+                    Bukkit.getScheduler().runTask(CORE, () -> {
+                        m_message.send_actionbar_timed(player, text, duration, refresh, actionbar_holder);
+                    });
+                }
+            }
+            case "bossbar" -> {
+                if (target instanceof Player player) {
+                    HOLDER bossbar_holder = holder != null ? holder : new HOLDER();
+                    DATA_Executable_args args = DATA_Executable_args.parse(to_execute, true, SLOTS_bossbar);
+
+                    String text = args.get_raw("text", args.text);
+                    String id = args.get_string("id", null, bossbar_holder);
+                    String progress = args.get_raw("progress", "1");
+                    BossBar.Color color = Objects.requireNonNullElse(m_message.get_bossbar_color(args.get_string("color", "", bossbar_holder)), BossBar.Color.WHITE);
+                    BossBar.Overlay overlay = Objects.requireNonNullElse(m_message.get_bossbar_overlay(args.get_string("overlay", "", bossbar_holder)), BossBar.Overlay.PROGRESS);
+                    Set<BossBar.Flag> flags = m_message.get_bossbar_flags(args.get_string("flags", "", bossbar_holder));
+                    long duration = args.get_int("duration", 5, bossbar_holder) * 20L;
+                    long refresh = args.get_int("refresh", (int) MANAGER_Message.BOSSBAR_REFRESH, bossbar_holder);
+                    Bukkit.getScheduler().runTask(CORE, () -> {
+                        m_message.show_bossbar_timed(player, id, text, progress, color, overlay, flags, duration, refresh, bossbar_holder);
+                    });
+                }
+            }
+            case "bossbar-remove" -> {
+                if (target instanceof Player player) {
+                    HOLDER bossbar_holder = holder != null ? holder : new HOLDER();
+                    DATA_Executable_args args = DATA_Executable_args.parse(to_execute, false, SLOTS_bossbar_remove);
+
+                    String id = args.get_string("id", null, bossbar_holder);
+                    Bukkit.getScheduler().runTask(CORE, () -> {
+                        if (id == null) {
+                            m_message.remove_bossbars(player.getUniqueId());
+                        } else {
+                            m_message.remove_bossbar(player.getUniqueId(), id);
                         }
-                        String final_to_execute = to_execute;
+                    });
+                }
+            }
+            case "teleport" -> {
+                HOLDER teleport_holder = holder != null ? holder : new HOLDER();
+                DATA_Executable_args args = DATA_Executable_args.parse(to_execute, false, SLOTS_teleport);
+
+                Location destination = resolve_teleport(target_location, args, teleport_holder);
+                if (destination != null) {
+                    Bukkit.getScheduler().runTask(CORE, () -> {
+                        target.teleport(destination);
+                    });
+                }
+            }
+            case "velocity-add", "velocity-set" -> {
+                HOLDER velocity_holder = holder != null ? holder : new HOLDER();
+                DATA_Executable_args args = DATA_Executable_args.parse(to_execute, false, SLOTS_velocity);
+
+                boolean add = tag.equals("velocity-add");
+                Vector change = resolve_velocity(target_location, args, velocity_holder);
+                double max_speed = args.get_double("max-speed", -1.0, velocity_holder);
+                Bukkit.getScheduler().runTask(CORE, () -> {
+                    Vector result = add ? target.getVelocity().add(change) : change;
+                    if (max_speed > 0 && result.length() > max_speed) {
+                        result = result.normalize().multiply(max_speed);
+                    }
+                    target.setVelocity(result);
+                });
+            }
+            case "var-set" -> {
+                HOLDER variable_holder = holder != null ? holder : new HOLDER();
+                DATA_Executable_args args = DATA_Executable_args.parse(to_execute, true, SLOTS_var_set);
+
+                String owner = m_variable.get_owner(target, args.get_boolean("global", false, variable_holder));
+                String name = args.get_string("name", null, variable_holder);
+                if (owner != null && name != null) {
+                    String val = args.has("value")
+                            ? args.get_string("value", "", variable_holder)
+                            : m_placeholder.replace_placeholders_string(args.text, variable_holder);
+                    m_variable.set_variable(owner, name, val);
+                }
+            }
+            case "var-add" -> {
+                HOLDER variable_holder = holder != null ? holder : new HOLDER();
+                DATA_Executable_args args = DATA_Executable_args.parse(to_execute, false, SLOTS_var_add);
+
+                String owner = m_variable.get_owner(target, args.get_boolean("global", false, variable_holder));
+                String name = args.get_string("name", null, variable_holder);
+                if (owner != null && name != null) {
+                    m_variable.add_variable(
+                            owner,
+                            name,
+                            args.get_double("amount", 1, variable_holder),
+                            args.get_double("min", Double.NEGATIVE_INFINITY, variable_holder),
+                            args.get_double("max", Double.POSITIVE_INFINITY, variable_holder),
+                            args.get_double("default", 0, variable_holder)
+                    );
+                }
+            }
+            case "var-remove" -> {
+                HOLDER variable_holder = holder != null ? holder : new HOLDER();
+                DATA_Executable_args args = DATA_Executable_args.parse(to_execute, false, SLOTS_var_remove);
+
+                String owner = m_variable.get_owner(target, args.get_boolean("global", false, variable_holder));
+                String name = args.get_string("name", null, variable_holder);
+                if (owner != null && name != null) {
+                    m_variable.remove_variable(owner, name);
+                }
+            }
+            case "hologram" -> {
+                HOLDER hologram_holder = holder != null ? holder.clone() : new HOLDER();
+                if (target instanceof Player player) hologram_holder.set(NKEY.player.getKey(), player);
+                DATA_Executable_args args = DATA_Executable_args.parse(to_execute, false, SLOTS_hologram);
+
+                String ref = args.get_string("ref", "", hologram_holder);
+                int ref_split = ref.indexOf(':');
+                Location location = resolve_teleport(target_location, args, hologram_holder);
+                if (ref_split > 0 && location != null) {
+                    String id = args.get_string("id", null, hologram_holder);
+                    boolean follow = args.get_boolean("follow", false, hologram_holder);
+                    boolean private_view = args.get_boolean("private", false, hologram_holder);
+                    long duration = args.get_int("duration", 0, hologram_holder) * 20L;
+                    Bukkit.getScheduler().runTask(CORE, () -> {
+                        m_hologram.show(ref.substring(0, ref_split), ref.substring(ref_split + 1), id, target, location, follow, private_view, duration, hologram_holder);
+                    });
+                }
+            }
+            case "hologram-remove" -> {
+                HOLDER hologram_holder = holder != null ? holder : new HOLDER();
+                DATA_Executable_args args = DATA_Executable_args.parse(to_execute, false, SLOTS_hologram_remove);
+
+                String id = args.get_string("id", null, hologram_holder);
+                Bukkit.getScheduler().runTask(CORE, () -> {
+                    if (id == null) {
+                        m_hologram.remove_owner(target.getUniqueId());
+                    } else {
+                        m_hologram.remove_named(target.getUniqueId(), id);
+                    }
+                });
+            }
+            case "currency" -> {
+                if (target instanceof Player player) {
+                    HOLDER currency_holder = holder != null ? holder : new HOLDER();
+                    String[] parts = m_placeholder.replace_placeholders_string(to_execute, currency_holder).trim().split("\\s+");
+                    if (parts.length < 3) break;
+
+                    String action = parts[0].toLowerCase(Locale.ROOT);
+                    Bukkit.getScheduler().runTask(CORE, () -> {
+                        var currency = m_currency.get_currency(parts[1], plugin_name);
+                        if (currency == null) {
+                            utils.error_message("<white>Currency not found: <yellow>" + parts[1], null);
+                            return;
+                        }
+                        try {
+                            m_currency.apply(currency, player, action, Double.parseDouble(parts[2]));
+                        } catch (NumberFormatException e) {
+                            utils.error_message("<white>Invalid currency amount: <yellow>" + parts[2], null);
+                        }
+                    });
+                }
+            }
+            case "transaction" -> {
+                if (target instanceof Player player) {
+                    HOLDER transaction_holder = holder != null ? holder.clone() : new HOLDER();
+                    String transaction_ref = m_placeholder.replace_placeholders_string(to_execute, transaction_holder).trim();
+                    Bukkit.getScheduler().runTask(CORE, () -> {
+                        m_transaction.run(plugin_name, player, transaction_ref, transaction_holder);
+                    });
+                }
+            }
+            case "command" -> {
+                if (!to_execute.isEmpty()){
+                    to_execute = to_execute
+                            .replace("%target-name%", target.getName())
+                            .replace("%target-uuid%", target.getUniqueId().toString())
+                            .replace("%location-x%", String.valueOf(target.getLocation().getX()))
+                            .replace("%location-y%", String.valueOf(target.getLocation().getY()))
+                            .replace("%location-z%", String.valueOf(target.getLocation().getZ()))
+                    ;
+                }
+                String final_to_execute = to_execute;
+                Bukkit.getScheduler().runTask(CORE, () -> {
+                    if (has_flag(flag, FLAG_self_send)){
+                        Bukkit.getServer().dispatchCommand(target, final_to_execute);
+                    }else{
+                        Bukkit.getServer().dispatchCommand(Bukkit.getServer().getConsoleSender(), final_to_execute);
+                    }
+                });
+            }
+            case "effect" -> {
+                if (target instanceof LivingEntity living) {
+                    String[] splitted_effect = to_execute.split(" ");
+
+                    if (splitted_effect.length < 3) {
+                        break;
+                    }
+
+                    String effect = splitted_effect[0];
+                    String timer = splitted_effect[1];
+                    String amplifier = splitted_effect[2];
+
+                    boolean hidden;
+                    if (splitted_effect.length == 4) {
+                        String hidden_string = splitted_effect[3];
+                        hidden = hidden_string.equalsIgnoreCase("true");
+                    } else {
+                        hidden = false;
+                    }
+
+                    int effectTimer = Integer.parseInt(timer);
+                    int effectAmplifier = Integer.parseInt(amplifier);
+
+                    PotionEffectType effectType = PotionEffectType.getByName(effect);
+                    if (effectType != null) {
                         Bukkit.getScheduler().runTask(CORE, () -> {
-                            if (has_flag(flag, FLAG_self_send)){
-                                Bukkit.getServer().dispatchCommand(target, final_to_execute);
-                            }else{
-                                Bukkit.getServer().dispatchCommand(Bukkit.getServer().getConsoleSender(), final_to_execute);
-                            }
+                            living.addPotionEffect(new PotionEffect(effectType, effectTimer * 20, effectAmplifier - 1, hidden));
                         });
                     }
-                    case "effect" -> {
-                        if (target instanceof LivingEntity living) {
-                            String[] splitted_effect = to_execute.split(" ");
-
-                            if (splitted_effect.length < 3) {
-                                break;
-                            }
-
-                            String effect = splitted_effect[0];
-                            String timer = splitted_effect[1];
-                            String amplifier = splitted_effect[2];
-
-                            boolean hidden;
-                            if (splitted_effect.length == 4) {
-                                String hidden_string = splitted_effect[3];
-                                hidden = hidden_string.equalsIgnoreCase("true");
-                            } else {
-                                hidden = false;
-                            }
-
-                            int effectTimer = Integer.parseInt(timer);
-                            int effectAmplifier = Integer.parseInt(amplifier);
-
-                            PotionEffectType effectType = PotionEffectType.getByName(effect);
-                            if (effectType != null) {
-                                Bukkit.getScheduler().runTask(CORE, () -> {
-                                    living.addPotionEffect(new PotionEffect(effectType, effectTimer * 20, effectAmplifier - 1, hidden));
-                                });
-                            }
-                        }
-                    }
-                    case "sound" -> {
-                        if (target instanceof LivingEntity living) {
-                            try {
-                                Sound sound = utils.get_sound(to_execute, to_execute);
-                                if (sound != null){
-                                    Bukkit.getScheduler().runTask(CORE, () -> {
-                                        living.playSound(sound);
-                                    });
-                                }
-                            } catch (Exception e) {
-                                e.printStackTrace();
-                            }
-                        }
-                    }
-                    case "particle" -> {
-                        String[] particleData = to_execute.split(" ");
-
-                        if (particleData.length < 6) {
-                            break;
-                        }
-
-                        try {
-                            Particle particle = Particle.valueOf(particleData[0]);
-                            int count = Integer.parseInt(particleData[1]);
-                            double offsetX = Double.parseDouble(particleData[2]);
-                            double offsetY = Double.parseDouble(particleData[3]);
-                            double offsetZ = Double.parseDouble(particleData[4]);
-                            double speed = Double.parseDouble(particleData[5]);
-
-                            String directionMode = particleData.length > 6 ? particleData[6].toLowerCase() : "static";
-                            double radius = particleData.length > 7 ? Double.parseDouble(particleData[7]) : 0;
-
-                            Vector direction = new Vector(0, 0, 0);
-
-                            switch (directionMode) {
-                                case "up":
-                                    direction.setY(1);
-                                    break;
-                                case "down":
-                                    direction.setY(-1);
-                                    break;
-                                case "left":
-                                    direction = target_location.getDirection().rotateAroundY(Math.toRadians(90));
-                                    break;
-                                case "right":
-                                    direction = target_location.getDirection().rotateAroundY(Math.toRadians(-90));
-                                    break;
-                                case "forward":
-                                    direction = target_location.getDirection();
-                                    break;
-                                case "backward":
-                                    direction = target_location.getDirection().multiply(-1);
-                                    break;
-                                case "random":
-                                    direction.setX(Math.random() * 2 - 1);
-                                    direction.setY(Math.random() * 2 - 1);
-                                    direction.setZ(Math.random() * 2 - 1);
-                                    break;
-                                default:
-                                    direction = new Vector(0, 0, 0);
-                                    break;
-                            }
-
-                            if (particleData.length > 8) {
-                                try {
-                                    double customX = particleData.length > 8 ? Double.parseDouble(particleData[8]) : 0;
-                                    double customY = particleData.length > 9 ? Double.parseDouble(particleData[9]) : 0;
-                                    double customZ = particleData.length > 10 ? Double.parseDouble(particleData[10]) : 0;
-
-                                    direction.setX(customX);
-                                    direction.setY(customY);
-                                    direction.setZ(customZ);
-                                } catch (NumberFormatException ignored) {}
-                            }
-
-                            Vector finalDirection = direction;
+                }
+            }
+            case "sound" -> {
+                if (target instanceof LivingEntity living) {
+                    try {
+                        Sound sound = utils.get_sound(to_execute, to_execute);
+                        if (sound != null){
                             Bukkit.getScheduler().runTask(CORE, () -> {
-                                if (radius > 0) {
-                                    for (double angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
-                                        double x = target_location.getX() + radius * Math.cos(angle);
-                                        double z = target_location.getZ() + radius * Math.sin(angle);
-                                        Location particleLocation = new Location(target_location.getWorld(), x, target_location.getY(), z);
-                                        target_location.getWorld().spawnParticle(particle, particleLocation, count, offsetX, offsetY, offsetZ, speed);
-                                    }
-                                } else {
-                                    target_location.getWorld().spawnParticle(particle, target_location, count, offsetX, offsetY, offsetZ, speed, finalDirection);
-                                }
+                                living.playSound(sound);
                             });
-
-                        } catch (Exception e) {
-                            e.printStackTrace();
                         }
+                    } catch (Exception e) {
+                        e.printStackTrace();
                     }
-                    case "special" -> {
-                        String[] executable_parts = to_execute.split(" ");
+                }
+            }
+            case "particle" -> {
+                String[] particleData = to_execute.split(" ");
 
+                if (particleData.length < 6) {
+                    break;
+                }
+
+                try {
+                    Particle particle = Particle.valueOf(particleData[0]);
+                    int count = Integer.parseInt(particleData[1]);
+                    double offsetX = Double.parseDouble(particleData[2]);
+                    double offsetY = Double.parseDouble(particleData[3]);
+                    double offsetZ = Double.parseDouble(particleData[4]);
+                    double speed = Double.parseDouble(particleData[5]);
+
+                    String directionMode = particleData.length > 6 ? particleData[6].toLowerCase() : "static";
+                    double radius = particleData.length > 7 ? Double.parseDouble(particleData[7]) : 0;
+
+                    Vector direction = new Vector(0, 0, 0);
+
+                    switch (directionMode) {
+                        case "up":
+                            direction.setY(1);
+                            break;
+                        case "down":
+                            direction.setY(-1);
+                            break;
+                        case "left":
+                            direction = target_location.getDirection().rotateAroundY(Math.toRadians(90));
+                            break;
+                        case "right":
+                            direction = target_location.getDirection().rotateAroundY(Math.toRadians(-90));
+                            break;
+                        case "forward":
+                            direction = target_location.getDirection();
+                            break;
+                        case "backward":
+                            direction = target_location.getDirection().multiply(-1);
+                            break;
+                        case "random":
+                            direction.setX(Math.random() * 2 - 1);
+                            direction.setY(Math.random() * 2 - 1);
+                            direction.setZ(Math.random() * 2 - 1);
+                            break;
+                        default:
+                            direction = new Vector(0, 0, 0);
+                            break;
+                    }
+
+                    if (particleData.length > 8) {
                         try {
-                            HANDLER_Executable handler = get_special_tag_handler(executable_parts[0]);
+                            double customX = particleData.length > 8 ? Double.parseDouble(particleData[8]) : 0;
+                            double customY = particleData.length > 9 ? Double.parseDouble(particleData[9]) : 0;
+                            double customZ = particleData.length > 10 ? Double.parseDouble(particleData[10]) : 0;
 
-                            if (handler != null) {
-                                handler.handle(
-                                        plugin_name,
-                                        executable_parts,
-                                        split,
-                                        tag,
-                                        chance_string,
-                                        flag,
-                                        to_execute,
-                                        chance,
-                                        sender,
-                                        target,
-                                        self_use,
-                                        event_type,
-                                        targets,
-                                        blocks,
-                                        executables,
-                                        holder
-                                );
-                            }
-                        } catch (Throwable t) {
-                            t.printStackTrace();
-                        }
+                            direction.setX(customX);
+                            direction.setY(customY);
+                            direction.setZ(customZ);
+                        } catch (NumberFormatException ignored) {}
                     }
+
+                    Vector finalDirection = direction;
+                    Bukkit.getScheduler().runTask(CORE, () -> {
+                        if (radius > 0) {
+                            for (double angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
+                                double x = target_location.getX() + radius * Math.cos(angle);
+                                double z = target_location.getZ() + radius * Math.sin(angle);
+                                Location particleLocation = new Location(target_location.getWorld(), x, target_location.getY(), z);
+                                target_location.getWorld().spawnParticle(particle, particleLocation, count, offsetX, offsetY, offsetZ, speed);
+                            }
+                        } else {
+                            target_location.getWorld().spawnParticle(particle, target_location, count, offsetX, offsetY, offsetZ, speed, finalDirection);
+                        }
+                    });
+
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+            case "special" -> {
+                String[] executable_parts = to_execute.split(" ");
+
+                try {
+                    HANDLER_Executable handler = get_special_tag_handler(executable_parts[0]);
+
+                    if (handler != null) {
+                        handler.handle(
+                                plugin_name,
+                                executable_parts,
+                                split,
+                                tag,
+                                chance_string,
+                                flag,
+                                to_execute,
+                                chance,
+                                sender,
+                                target,
+                                self_use,
+                                event_type,
+                                targets,
+                                blocks,
+                                executables,
+                                holder
+                        );
+                    }
+                } catch (Throwable t) {
+                    t.printStackTrace();
+                }
+            }
         }
+    }
+
+    private Location resolve_teleport(Location current, DATA_Executable_args args, HOLDER holder){
+        World world = current.getWorld();
+        String world_name = args.get_string("world", null, holder);
+        if (world_name != null) {
+            world = Bukkit.getWorld(world_name.trim());
+            if (world == null) return null;
+        }
+
+        double yaw_radians = Math.toRadians(current.getYaw());
+        Vector left = new Vector(Math.cos(yaw_radians), 0, Math.sin(yaw_radians));
+        Vector forward = current.getDirection();
+        Vector up = forward.clone().crossProduct(left);
+
+        String[] axis_keys = {"x", "y", "z"};
+        double[] base = {current.getX(), current.getY(), current.getZ()};
+        double[] local = new double[3];
+        for (int i = 0; i < 3; i++) {
+            String raw = args.get_string(axis_keys[i], null, holder);
+            if (raw == null || raw.isBlank()) continue;
+            raw = raw.trim();
+            try {
+                if (raw.startsWith("~")) {
+                    base[i] += raw.length() > 1 ? Double.parseDouble(raw.substring(1)) : 0;
+                } else if (raw.startsWith("^")) {
+                    local[i] = raw.length() > 1 ? Double.parseDouble(raw.substring(1)) : 0;
+                } else {
+                    base[i] = Double.parseDouble(raw);
+                }
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+
+        Vector offset = left.multiply(local[0]).add(up.multiply(local[1])).add(forward.multiply(local[2]));
+        float yaw = resolve_angle(args.get_string("yaw", null, holder), current.getYaw());
+        float pitch = resolve_angle(args.get_string("pitch", null, holder), current.getPitch());
+        return new Location(world, base[0] + offset.getX(), base[1] + offset.getY(), base[2] + offset.getZ(), yaw, pitch);
+    }
+
+    private float resolve_angle(String raw, float current){
+        if (raw == null || raw.isBlank()) return current;
+        raw = raw.trim();
+        try {
+            if (raw.startsWith("~")) {
+                return current + (raw.length() > 1 ? Float.parseFloat(raw.substring(1)) : 0f);
+            }
+            return Float.parseFloat(raw);
+        } catch (NumberFormatException ignored) {
+            return current;
+        }
+    }
+
+    private Vector resolve_velocity(Location location, DATA_Executable_args args, HOLDER holder){
+        double yaw_radians = Math.toRadians(location.getYaw());
+        Vector left = new Vector(Math.cos(yaw_radians), 0, Math.sin(yaw_radians));
+        Vector forward = location.getDirection();
+        Vector up = new Vector(0, 1, 0);
+        if (args.get_boolean("flat", false, holder)) {
+            forward = new Vector(-Math.sin(yaw_radians), 0, Math.cos(yaw_radians));
+        } else {
+            up = forward.clone().crossProduct(left);
+        }
+
+        Vector result = new Vector(
+                args.get_double("x", 0, holder),
+                args.get_double("y", 0, holder),
+                args.get_double("z", 0, holder)
+        );
+        result.add(forward.multiply(args.get_double("forward", 0, holder)));
+        result.add(up.multiply(args.get_double("up", 0, holder)));
+        result.add(left.multiply(-args.get_double("right", 0, holder)));
+        return result;
     }
 
     public void register_default(){
@@ -570,6 +921,16 @@ public class MANAGER_Executable {
             if (target instanceof Player player && executable_parts.length > 1) {
                 String music_id = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
                 m_music.edit(player, music_id);
+            }
+            return true;
+        });
+
+        register_special_tag("music-stop", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player) {
+                Bukkit.getScheduler().runTask(CORE, () -> m_music.stop_player(player));
             }
             return true;
         });

@@ -3,6 +3,7 @@ package me.fivekfubi.raidcore;
 import me.fivekfubi.raidcore.Command.MANAGER_Command;
 import me.fivekfubi.raidcore.Config.MANAGER_Config;
 import me.fivekfubi.raidcore.Cooldown.MANAGER_Cooldown;
+import me.fivekfubi.raidcore.Currency.MANAGER_Currency;
 import me.fivekfubi.raidcore.Database.MANAGER_Database;
 import me.fivekfubi.raidcore.Dependencies.Optional.ItemsAdder.MANAGER_Itemsadder;
 import me.fivekfubi.raidcore.Dialogue.MANAGER_Dialogue;
@@ -17,6 +18,7 @@ import me.fivekfubi.raidcore.Executable.MANAGER_Executable;
 import me.fivekfubi.raidcore.GUI.MANAGER_GUI;
 import me.fivekfubi.raidcore.GUI.MANAGER_GUI_loader;
 import me.fivekfubi.raidcore.GUI.MANAGER_Storage;
+import me.fivekfubi.raidcore.Hologram.MANAGER_Hologram;
 import me.fivekfubi.raidcore.Input.MANAGER_Input;
 import me.fivekfubi.raidcore.Item.MANAGER_Item;
 import me.fivekfubi.raidcore.Message.MANAGER_Message;
@@ -28,16 +30,14 @@ import me.fivekfubi.raidcore.Placeholder.MANAGER_Placeholder;
 import me.fivekfubi.raidcore.Recipe.MANAGER_Recipe;
 import me.fivekfubi.raidcore.Scheduler.MANAGER_Scheduler;
 import me.fivekfubi.raidcore.Team.MANAGER_Team;
+import me.fivekfubi.raidcore.Transaction.MANAGER_Transaction;
+import me.fivekfubi.raidcore.Variable.MANAGER_Variable;
 import me.fivekfubi.raidcore.Web.MANAGER_Web;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.PluginCommand;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 
@@ -80,6 +80,10 @@ public final class RaidCore extends JavaPlugin {
     public static MANAGER_Team m_team = new MANAGER_Team();
     public static MANAGER_Web m_web = new MANAGER_Web();
     public static MANAGER_Particle m_particle = new MANAGER_Particle();
+    public static MANAGER_Variable m_variable = new MANAGER_Variable();
+    public static MANAGER_Currency m_currency = new MANAGER_Currency();
+    public static MANAGER_Transaction m_transaction = new MANAGER_Transaction();
+    public static MANAGER_Hologram m_hologram = new MANAGER_Hologram();
     public static MANAGER_Eval m_eval = new MANAGER_Eval();
     public static MANAGER_Recipe m_recipe = new MANAGER_Recipe();
     public static MANAGER_Itemsadder m_itemsadder = null;
@@ -177,9 +181,12 @@ public final class RaidCore extends JavaPlugin {
     @Override
     public void onDisable() {
         for (JavaPlugin plugin : m_web.registered_sites.keySet()) m_web.stop_all(plugin);
+        m_hologram.stop_all();
 
+        m_gui.release_all_slots();
         m_storage.save_all_open();
         m_database.update_databases();
+        m_database.close_databases();
     }
 
     public boolean loaded = false;
@@ -190,8 +197,14 @@ public final class RaidCore extends JavaPlugin {
         //
 
         if (!loaded) update_databases();
+        m_cooldown.load();
+        if (!loaded) m_cooldown.load_saved();
+        m_variable.load();
         t_inventory.load();
         m_placeholder.load();
+        m_currency.load();
+        if (!loaded) m_currency.register_default();
+        m_transaction.load();
         m_entity.load();
         //
         if (!loaded) m_command.register_default();
@@ -213,6 +226,8 @@ public final class RaidCore extends JavaPlugin {
         m_music.load();
         if (!loaded) m_particle.register_default();
         m_particle.load();
+        if (!loaded) m_hologram.register_default();
+        m_hologram.load();
         m_recipe.load();
 
         loaded = true;

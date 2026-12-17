@@ -142,6 +142,7 @@ public class EVENT_TYPE {
     public static final String JOIN                            = "JOIN";
     public static final String QUIT                            = "QUIT";
     public static final String RESPAWN                         = "RESPAWN";
+    public static final String DEATH                           = "DEATH";
 
     public static final String ITEM_DAMAGE                     = "ITEM_DAMAGE";
 
@@ -188,6 +189,55 @@ public class EVENT_TYPE {
     public static final String DIALOG_OPEN                     = "DIALOG_OPEN";
     public static final String DIALOG_CLICK                    = "DIALOG_CLICK";
     public static final String DIALOG_CLOSE                    = "DIALOG_CLOSE";
+
+    public static final String HOLD_ITEM                       = "HOLD_ITEM";
+    public static final String UNHOLD_ITEM                     = "UNHOLD_ITEM";
+
+    public static final String EQUIP_ARMOR                     = "EQUIP_ARMOR";
+    public static final String UNEQUIP_ARMOR                   = "UNEQUIP_ARMOR";
+
+    public static final String ITEM_BREAK                      = "ITEM_BREAK";
+    public static final String ITEM_MEND                       = "ITEM_MEND";
+
+    public static final String CRAFT_ITEM                      = "CRAFT_ITEM";
+    public static final String ENCHANT_ITEM                    = "ENCHANT_ITEM";
+    public static final String FURNACE_EXTRACT                 = "FURNACE_EXTRACT";
+
+    public static final String TELEPORT                        = "TELEPORT";
+    public static final String ENDER_PEARL_TELEPORT            = "ENDER_PEARL_TELEPORT";
+    public static final String CONSUMABLE_EFFECT_TELEPORT      = "CONSUMABLE_EFFECT_TELEPORT";
+    public static final String COMMAND_TELEPORT                = "COMMAND_TELEPORT";
+    public static final String CHANGE_WORLD                    = "CHANGE_WORLD";
+
+    public static final String DEAL_DAMAGE                     = "DEAL_DAMAGE";
+    public static final String SNEAK_DEAL_DAMAGE               = "SNEAK_DEAL_DAMAGE";
+    public static final String SPRINT_DEAL_DAMAGE              = "SPRINT_DEAL_DAMAGE";
+    public static final String HEAL                            = "HEAL";
+
+    public static final String EXP_GAIN                        = "EXP_GAIN";
+    public static final String LEVEL_CHANGE                    = "LEVEL_CHANGE";
+    public static final String LEVEL_UP                        = "LEVEL_UP";
+    public static final String LEVEL_DOWN                      = "LEVEL_DOWN";
+
+    public static final String INVENTORY_OPEN                  = "INVENTORY_OPEN";
+    public static final String INVENTORY_CLOSE                 = "INVENTORY_CLOSE";
+
+    public static final String VEHICLE_ENTER                   = "VEHICLE_ENTER";
+    public static final String VEHICLE_EXIT                    = "VEHICLE_EXIT";
+    public static final String TOTEM_USE                       = "TOTEM_USE";
+    public static final String RIPTIDE                         = "RIPTIDE";
+    public static final String BUCKET_FILL                     = "BUCKET_FILL";
+    public static final String BUCKET_EMPTY                    = "BUCKET_EMPTY";
+
+    public static final String CHAT                            = "CHAT";
+    public static final String COMMAND_USE                     = "COMMAND_USE";
+    public static final String ADVANCEMENT                     = "ADVANCEMENT";
+    public static final String VILLAGER_TRADE                  = "VILLAGER_TRADE";
+    public static final String BED_ENTER                       = "BED_ENTER";
+    public static final String BED_LEAVE                       = "BED_LEAVE";
+    public static final String TAME                            = "TAME";
+    public static final String BREED                           = "BREED";
+    public static final String SHEAR                           = "SHEAR";
 
     public static final String UNKNOWN                         = "UNKNOWN";
 }

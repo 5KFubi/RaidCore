@@ -18,10 +18,53 @@
 # Deleting this file (config.yml) will re-create EVERY default file [NON-REVERSIBLE]
 
 web:
-  port: 8642
+  port: 8642 # Number | Default port for sites without their own | NO PERFORMANCE IMPACT
+  #sites: # Goes in the config.yml of the plugin that owns the site | Everything below is optional
+  #  site_name: # Text | The name the plugin registers the site with
+  #    enabled: true # true / false
+  #    port: 8642 # Number | Sites can share a port
+  #    path: "" # Text | Empty = pluginname/site_name | "/" = root
+  #    public-url: "" # Text | Your domain or proxy address
+  #    api-path: "api" # Text | Where the routes are
+  #    frontend: "" # Text | Folder in the plugin folder or jar | Empty = API only
+  #    index: "index.html" # Text | Default file
+  #    auth: true # true / false | Routes need a login
+  #    cors-origin: "*" # Text | Which websites may call the API
+  #    code-seconds: 120 # Seconds | How long a login code lasts
+  #    code-bytes: 4 # Number | Login code length (4 = 8 characters)
+  #    session-minutes: 1440 # Minutes | How long a login lasts | 0 = forever
+  #    max-body-kb: 256 # KB | Largest request accepted
+  #    threads: 4 # Number | Requests handled at once | LOW PERFORMANCE IMPACT
+  #    ip-lookup-url: "https://api.ipify.org" # Text | Empty = disabled
+  #    login-limit: 5 # Number | Login codes one IP can request per window | 0 = no limit
+  #    login-limit-seconds: 60 # Seconds | Length of that window
+  #    login-limit-message: "too many requests" # Text | Error sent when the limit is hit
+  #    login-limit-ip-header: "" # Text | Only behind a proxy, e.g. "X-Forwarded-For" | Empty = connection IP
 
 database:
   update-interval: 80 # Ticks | How often to update the databases | LOW PERFORMANCE IMPACT
+  backup:
+    enabled: true # true / false | Backs up each database on startup | LOW PERFORMANCE IMPACT
+    folder: "Backups" # Text | Folder inside each plugin's folder
+    keep: 5 # Number | Backups kept per database | 0 = keep all
+
+cooldown:
+  persist-min-ticks: 400 # Ticks | Item / GUI / dialogue condition cooldowns at or above this length survive restarts | LOW PERFORMANCE IMPACT
+
+variable:
+  default-value: "0" # Text | Value returned by %var-name% / %gvar-name% when the variable does not exist | NO PERFORMANCE IMPACT
+
+hologram:
+  default-text: "New line" # Text | Text of the first line when a hologram is created with a command | NO PERFORMANCE IMPACT
+  default-place-mode: "link" # link / copy | link = placed hologram follows its yml file | copy = independent copy that can be edited with commands | NO PERFORMANCE IMPACT
+
+transaction:
+  fail: # Used when a transaction has no fail section of its own | NO PERFORMANCE IMPACT
+    line: "<gray>- <red>%cost-have%<gray>/%cost-needed% %cost-name%" # Text | One line per missing cost
+    line-met: "" # Text | One line per cost the player can afford | Empty = hidden
+    actions:
+      - "[MESSAGE] <red>You're missing:"
+      - "[MESSAGE] %transaction-missing%"
 
 passive-tracker:
   slots-per-tick: 3 # How many slots to check every tick for passive items in the player's inventory | HIGH PERFORMANCE IMPACT

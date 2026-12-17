@@ -1,0 +1,20 @@
+currency:
+  name: "<aqua>Gems"
+  symbol: "◆"
+  default: 0
+  min: 0
+  max: 1000 # -1 = no limit
+  decimals: 0
+  format: "%currency-symbol% %currency-amount%"
+  command: # Optional | Remove for no command | Restart required
+    name: "gems"
+    aliases: []
+    pay: true # Allows /gems pay <player> <amount>
+  insufficient: # Taking more than they have
+    partial: false # true = lower to min | false = take nothing
+    actions:
+      - "[MESSAGE] <red>Not enough %currency-name%"
+  overflow: # Giving more than max allows
+    partial: true # true = fill to max | false = give nothing
+    actions:
+      - "[MESSAGE] <red>Your %currency-name% is full"

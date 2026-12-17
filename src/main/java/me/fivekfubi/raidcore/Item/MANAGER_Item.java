@@ -253,14 +253,14 @@ public class MANAGER_Item {
 
         ConfigurationSection actions_section = section.getConfigurationSection("actions");
         if (actions_section != null){
-            item_data.action_data = get_action_data(plugin_name, actions_section);
+            item_data.action_data = get_action_data(plugin_name, actions_section, file_path);
         }
 
         return item_data;
     }
 
 
-    public DATA_Action get_action_data(String plugin_name, ConfigurationSection actions_section){
+    public DATA_Action get_action_data(String plugin_name, ConfigurationSection actions_section, String file_path){
         // possible configuration:
 
         //  actions:
@@ -309,7 +309,7 @@ public class MANAGER_Item {
                     event_data.chance_reroll_weight = false;
                     event_data.chance_reroll_fail = null;
                     event_data.cancel_events = null;
-                    event_data.price_data = null;
+                    event_data.transaction = null;
                     event_data.conditions = new DATA_Action_Condition();
                     event_data.conditions.condition       = null;
                     event_data.conditions.self_use        = true;
@@ -337,7 +337,7 @@ public class MANAGER_Item {
                             event_data.chance_reroll_weight = false;
                             event_data.chance_reroll_fail = null;
                             event_data.cancel_events = null;
-                            event_data.price_data = null;
+                            event_data.transaction = null;
                             event_data.conditions = new DATA_Action_Condition();
                             event_data.conditions.condition = null;
                             event_data.conditions.self_use = true;
@@ -364,7 +364,7 @@ public class MANAGER_Item {
                         event_data.chance_reroll_weight = settings_section.getBoolean("chance.reroll-weight");
                         event_data.chance_reroll_fail = settings_section.getStringList("chance.reroll-fail");
                         event_data.cancel_events = settings_section.getStringList("cancel-event");
-                        event_data.price_data = m_economy.get_price_from_section(plugin_name, settings_section.getConfigurationSection("price"));
+                        event_data.transaction = settings_section.getString("transaction", null);
 
                         event_data.conditions = get_condition_data(child_section, child_section.getConfigurationSection("conditions"));
 
@@ -385,7 +385,7 @@ public class MANAGER_Item {
                 event_data.chance_reroll_weight = settings_section.getBoolean("chance.reroll-weight");
                 event_data.chance_reroll_fail = settings_section.getStringList("chance.reroll-fail");
                 event_data.cancel_events = settings_section.getStringList("cancel-event");
-                event_data.price_data = m_economy.get_price_from_section(plugin_name, settings_section.getConfigurationSection("price"));
+                event_data.transaction = settings_section.getString("transaction", null);
 
                 event_data.conditions = get_condition_data(action_section, action_section.getConfigurationSection("conditions"));
 
@@ -407,7 +407,7 @@ public class MANAGER_Item {
                     event_data.chance_reroll_weight = false;
                     event_data.chance_reroll_fail = null;
                     event_data.cancel_events = null;
-                    event_data.price_data = null;
+                    event_data.transaction = null;
                     event_data.conditions = new DATA_Action_Condition();
                     event_data.conditions.condition       = null;
                     event_data.conditions.self_use        = true;
@@ -433,7 +433,7 @@ public class MANAGER_Item {
                             event_data.chance_reroll_weight = false;
                             event_data.chance_reroll_fail = null;
                             event_data.cancel_events = null;
-                            event_data.price_data = null;
+                            event_data.transaction = null;
                             event_data.conditions = new DATA_Action_Condition();
                             event_data.conditions.condition = null;
                             event_data.conditions.self_use = true;
@@ -458,7 +458,7 @@ public class MANAGER_Item {
                         event_data.chance_reroll_weight = settings_section.getBoolean("chance.reroll-weight");
                         event_data.chance_reroll_fail = settings_section.getStringList("chance.reroll-fail");
                         event_data.cancel_events = settings_section.getStringList("cancel-event");
-                        event_data.price_data = m_economy.get_price_from_section(plugin_name, settings_section.getConfigurationSection("price"));
+                        event_data.transaction = settings_section.getString("transaction", null);
 
                         event_data.conditions = get_condition_data(child_section, child_section.getConfigurationSection("conditions"));
 
@@ -477,7 +477,7 @@ public class MANAGER_Item {
                 event_data.chance_reroll_weight = settings_section.getBoolean("chance.reroll-weight");
                 event_data.chance_reroll_fail = settings_section.getStringList("chance.reroll-fail");
                 event_data.cancel_events = settings_section.getStringList("cancel-event");
-                event_data.price_data = m_economy.get_price_from_section(plugin_name, settings_section.getConfigurationSection("price"));
+                event_data.transaction = settings_section.getString("transaction", null);
 
                 event_data.conditions = get_condition_data(passive_section, passive_section.getConfigurationSection("conditions"));
 
@@ -485,10 +485,33 @@ public class MANAGER_Item {
             }
         }
 
+        assign_condition_ids(data, file_path + "|" + actions_section.getCurrentPath());
         return data;
     }
 
+    public void assign_condition_ids(DATA_Action data, String prefix){
+        assign_condition_ids_map(data.action_event, prefix, "event");
+        assign_condition_ids_map(data.action_passive, prefix, "passive");
+    }
 
+    public void assign_condition_ids_map(Map<String, List<DATA_Action_State>> states_map, String prefix, String kind){
+        for (Map.Entry<String, List<DATA_Action_State>> entry : states_map.entrySet()){
+            List<DATA_Action_State> states = entry.getValue();
+            if (states == null) continue;
+            for (int i = 0; i < states.size(); i++){
+                DATA_Action_State state = states.get(i);
+                if (state == null) continue;
+                assign_condition_id(state.conditions, prefix + "|" + kind + "|" + entry.getKey() + "|" + state.id + "|" + i);
+            }
+        }
+    }
+
+    public void assign_condition_id(DATA_Action_Condition data, String id){
+        if (data == null || data.id != null) return;
+        data.id = id;
+        assign_condition_id(data.else_branch, id + "|else");
+        assign_condition_id(data.cooldown_branch, id + "|cooldown");
+    }
 
     public DATA_Action_Condition get_condition_data(ConfigurationSection parent, ConfigurationSection section) {
         //conditions: # Conditions & actions, don't use "if:" to skip the condition check (always run)

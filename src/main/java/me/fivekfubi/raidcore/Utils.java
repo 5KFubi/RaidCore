@@ -734,11 +734,15 @@ public class Utils {
     }
 
     public DATA_Action_Condition resolve_condition(DATA_Action_Condition data, HOLDER holder) {
+        return resolve_condition(data, holder, null);
+    }
+
+    public DATA_Action_Condition resolve_condition(DATA_Action_Condition data, HOLDER holder, Map<String, Boolean> condition_memo) {
         while (data != null) {
             if (data.condition == null || data.condition.isEmpty())
                 return data;
 
-            if (evaluate_condition(data.condition, holder))
+            if (evaluate_condition(data.condition, holder, condition_memo))
                 return data;
 
             data = data.else_branch;
@@ -747,10 +751,22 @@ public class Utils {
     }
 
     public boolean evaluate_condition(String condition, HOLDER holder_data) {
+        return evaluate_condition(condition, holder_data, null);
+    }
+
+    public boolean evaluate_condition(String condition, HOLDER holder_data, Map<String, Boolean> condition_memo) {
+        if (condition_memo != null) {
+            Boolean cached = condition_memo.get(condition);
+            if (cached != null) return cached;
+        }
+
         HOLDER holder = holder_data != null ? holder_data : new HOLDER();
         Map<String, Collection<String>> memo = new HashMap<>();
-        return m_eval.evaluate(condition, name ->
+        boolean result = m_eval.evaluate(condition, name ->
                 memo.computeIfAbsent(name, n -> m_placeholder.resolve_values(n, holder)));
+
+        if (condition_memo != null) condition_memo.put(condition, result);
+        return result;
     }
 
 }

@@ -1,6 +1,7 @@
 package me.fivekfubi.raidcore.Config;
 
 import me.fivekfubi.raidcore.Config.Data.DATA_Config;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -11,6 +12,8 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static me.fivekfubi.raidcore.RaidCore.*;
 
@@ -54,6 +57,10 @@ public class MANAGER_Config {
             Map.of(List.of("Particles", "showcase-simple.yml"), false),
             Map.of(List.of("Particles", "showcase-full.yml"), false),
             Map.of(List.of("Particles", "showcase-include.yml"), false),
+            Map.of(List.of("Particles", "showcase-soul.yml"), false),
+            Map.of(List.of("Holograms", "showcase-hologram.yml"), false),
+            Map.of(List.of("Currencies", "gems.yml"), false),
+            Map.of(List.of("Transactions", "showcase-transaction.yml"), false),
             Map.of(List.of("Music", "midi-files-go-here.txt"), false)
     )));
 
@@ -335,7 +342,7 @@ public class MANAGER_Config {
             config_data.file_name = file.getName();
 
             if (file.getName().endsWith(".yml") || file.getName().endsWith(".yaml")) {
-                config_data.config = YamlConfiguration.loadConfiguration(file);
+                config_data.config = load_yaml(file, resource_path);
             }
 
             Map<List<String>, DATA_Config> plugin_configs = configs.computeIfAbsent(plugin.getName(), k -> new HashMap<>());
@@ -343,6 +350,25 @@ public class MANAGER_Config {
         } catch (Throwable t) {
             utils.error_message("<white> Failed to load config - Error [possible configuration error] <yellow>`" + resource_path + "`", t);
         }
+    }
+
+    public static final Pattern YAML_POSITION_PATTERN = Pattern.compile("line (\\d+), column (\\d+)");
+
+    public YamlConfiguration load_yaml(File file, String path_string) {
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.load(file);
+        } catch (InvalidConfigurationException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            String message = cause.getMessage() != null ? cause.getMessage() : "Unknown";
+            String reason = message.lines().findFirst().orElse("Unknown").trim();
+            Matcher matcher = YAML_POSITION_PATTERN.matcher(message);
+            String position = matcher.find() ? "line " + matcher.group(1) + ", column " + matcher.group(2) : "unknown position";
+            utils.error_message("<white>Invalid yml <yellow>`" + path_string + "` <dark_gray>[<gray>" + position + "<dark_gray>] <white>- <red>" + reason.replace("<", "").replace(">", ""), null);
+        } catch (IOException e) {
+            utils.error_message("<white>Failed to read <yellow>`" + path_string + "` <white>- <red>" + e.getMessage(), null);
+        }
+        return yaml;
     }
 
     public List<String> allowed_extensions = new ArrayList<>(List.of(

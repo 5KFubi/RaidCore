@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class DATA_Action_Condition implements Cloneable{
+    public String id;
     public String condition;
     public boolean self_use;
     public int durability_cost;
@@ -30,6 +31,7 @@ public class DATA_Action_Condition implements Cloneable{
                 copy.cooldown_branch = this.cooldown_branch.clone();
             }
 
+            copy.id = this.id;
             copy.condition = this.condition;
             copy.self_use = this.self_use;
             copy.durability_cost = this.durability_cost;

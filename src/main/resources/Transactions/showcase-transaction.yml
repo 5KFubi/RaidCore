@@ -1,0 +1,21 @@
+transaction:
+  costs:
+    money:
+      type: "MONEY"
+      amount: 500
+      name: "Coins"
+    gems:
+      type: "CURRENCY"
+      path: "Currencies/gems.yml"
+      amount: 10
+      line: "<aqua>◆ %cost-have%/%cost-needed% %cost-name%" # Optional | Missing line for this cost only
+      fail: # Optional | Runs instead of the general fail when this is the ONLY missing cost
+        - "[MESSAGE] <red>You only need more gems!"
+  success:
+    - "[MESSAGE] <green>Purchased!"
+  fail: # Optional | Overrides config.yml
+    line: "<gray>- <red>%cost-have%<gray>/%cost-needed% %cost-name%"
+    line-met: "" # Line for costs they can afford | Empty = hidden
+    actions:
+      - "[MESSAGE] <red>You're missing:"
+      - "[MESSAGE] %transaction-missing%"

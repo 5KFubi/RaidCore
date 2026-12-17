@@ -23,8 +23,8 @@ public class MANAGER_Migration {
             "BBB: --",
             "Polymart: --"
     ));
-    public final String current_version = "0";
-    public String latest_version = "0";
+    public String current_version = "0";
+    public String latest_version = null;
     public Boolean has_latest = null;
     public String get_version(){
         try{ /**/ PluginMeta meta = CORE.getPluginMeta(); /**/ if (meta != null) return meta.getVersion(); /**/ }catch (Exception ignored){}
@@ -50,6 +50,7 @@ public class MANAGER_Migration {
     ));
 
     public void check_for_updates() {
+        current_version = get_version();
         m_scheduler.run_async(() -> {
             try {
                 URI uri = URI.create("https://raw.githubusercontent.com/5KFubi/Plugins/main/plugins.txt");
@@ -71,7 +72,7 @@ public class MANAGER_Migration {
                     String line;
                     while ((line = reader.readLine()) != null) {
                         line = line.trim();
-                        if (line.startsWith(CORE_NAME + ":")) {
+                        if (line.regionMatches(true, 0, CORE_NAME + ":", 0, CORE_NAME.length() + 1)) {
                             int quoteStart = line.indexOf('"');
                             int quoteEnd = line.lastIndexOf('"');
                             if (quoteStart != -1 && quoteEnd != -1 && quoteEnd > quoteStart) {
@@ -88,7 +89,7 @@ public class MANAGER_Migration {
                         utils.warn_message("<red>Could not find latest version for " + CORE_NAME, stk);
                         return;
                     }
-                    if (!current_version.equalsIgnoreCase(latest_version)) {
+                    if (compare_versions(latest_version, current_version) > 0) {
                         has_latest = false;
                         utils.console_message(PREFIX + " <green>UPDATE<dark_gray> | <white>A new version is available: <green>" + latest_version + " <dark_gray>(Current: <yellow>" + current_version + "<dark_gray>)<white>, download at <green>" + plugin_update_link);
                     } else {

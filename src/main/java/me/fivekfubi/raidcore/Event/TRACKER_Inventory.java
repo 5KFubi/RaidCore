@@ -76,7 +76,7 @@ public class TRACKER_Inventory implements Listener {
         return true;
     }
 
-    public DATA_Action_Condition resolve_passive(TRACKER_Item_entry entry, DATA_Action_State state) {
+    public DATA_Action_Condition resolve_passive(TRACKER_Item_entry entry, DATA_Action_State state, Map<String, Boolean> condition_memo) {
         DATA_Action_Condition cached = entry.resolved_cache().get(state);
         if (cached == null) {
             cached = is_static_condition(state.conditions)
@@ -85,7 +85,7 @@ public class TRACKER_Inventory implements Listener {
             entry.resolved_cache().put(state, cached);
         }
         if (cached == NO_MATCH) return null;
-        if (cached == DYNAMIC) return utils.resolve_condition(state.conditions, entry.holder());
+        if (cached == DYNAMIC) return utils.resolve_condition(state.conditions, entry.holder(), condition_memo);
         return cached;
     }
     public final Map<UUID, Map<String, Map<DATA_Action_Condition, Long>>> cooldowns_map = new ConcurrentHashMap<>();
@@ -340,6 +340,8 @@ public class TRACKER_Inventory implements Listener {
         if (passive_task != null && !passive_task.isCancelled()) passive_task.cancel();
 
         passive_task = new BukkitRunnable() {
+            final Map<String, Boolean> condition_memo = new HashMap<>();
+
             @Override
             public void run() {
                 for (Map.Entry<UUID, Map<Integer, TRACKER_Item_entry>> player_entry : tracked_items.entrySet()) {
@@ -352,9 +354,11 @@ public class TRACKER_Inventory implements Listener {
                                 .computeIfAbsent(uuid,             k -> new ConcurrentHashMap<>())
                                 .computeIfAbsent(entry.file_path(), k -> new ConcurrentHashMap<>());
 
+                        condition_memo.clear();
+
                         for (List<DATA_Action_State> states : entry.passive_data().values()) {
                             for (DATA_Action_State state : states) {
-                                DATA_Action_Condition resolved = resolve_passive(entry, state);
+                                DATA_Action_Condition resolved = resolve_passive(entry, state, condition_memo);
                                 if (resolved == null) continue;
 
                                 Long cd = cooldowns.get(resolved);
@@ -368,12 +372,15 @@ public class TRACKER_Inventory implements Listener {
                                     cooldowns.put(branch, branch.cooldown);
                                     m_executable.execute(entry.plugin_name(), player, branch.self_use,
                                             "ITEM_PASSIVE", null, null, branch.then, entry.holder());
+                                    condition_memo.clear();
                                     continue;
                                 }
 
+                                if (!m_transaction.charge(entry.plugin_name(), player, state.transaction, entry.holder())) continue;
                                 cooldowns.put(resolved, resolved.cooldown);
                                 m_executable.execute(entry.plugin_name(), player, resolved.self_use,
                                         "ITEM_PASSIVE", null, null, resolved.then, entry.holder());
+                                condition_memo.clear();
                             }
                         }
                     }

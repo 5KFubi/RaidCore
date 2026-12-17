@@ -1,20 +1,27 @@
 package me.fivekfubi.raidcore.Command;
 
+import io.papermc.paper.command.brigadier.BasicCommand;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.Commands;
 import me.fivekfubi.raidcore.Command.Data.DATA_Command;
 import me.fivekfubi.raidcore.Command.Data.DATA_Sub_command;
 import me.fivekfubi.raidcore.Config.Data.DATA_Config;
 import me.fivekfubi.raidcore.GUI.Data.DATA_Storage;
 import me.fivekfubi.raidcore.GUI.MANAGER_Storage;
 import me.fivekfubi.raidcore.Holder.HOLDER;
+import me.fivekfubi.raidcore.Hologram.Data.DATA_Hologram;
+import me.fivekfubi.raidcore.Hologram.Data.DATA_Hologram_placed;
 import me.fivekfubi.raidcore.Input.Data.REQUEST_Input;
 import me.fivekfubi.raidcore.Item.Data.DATA_Item;
 import me.fivekfubi.raidcore.Music.Data.DATA_Music;
+import me.fivekfubi.raidcore.Music.Data.DATA_Music_session;
 import me.fivekfubi.raidcore.Music.MANAGER_Music;
 import me.fivekfubi.raidcore.Particle.Data.DATA_Particle;
 import me.fivekfubi.raidcore.Particle.Data.DATA_Particle_placed;
 import me.fivekfubi.raidcore.Recipe.Data.DATA_Recipe;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
@@ -141,10 +148,43 @@ public class MANAGER_Command {
                                 }
                             }
                     );
+                    register_standalone_commands(plugin, commands, command_name);
                 }
         );
 
         return entry;
+    }
+
+    private void register_standalone_commands(JavaPlugin plugin, Commands registrar, String command_name){
+        DATA_Command command_data = get_command_data(command_name.toLowerCase());
+        COMMAND_Entry entry = get_registered_command(plugin, command_name);
+        if (command_data == null || command_data.sub_commands == null || entry == null) return;
+
+        for (DATA_Sub_command sub_command_data : command_data.sub_commands.values()){
+            if (sub_command_data.standalone_name == null || sub_command_data.standalone_name.isBlank()) continue;
+
+            String sub_command_id = sub_command_data.sub_command_id;
+            if (!entry.sub_commands.containsKey(sub_command_id)) continue;
+
+            registrar.register(
+                    plugin.getPluginMeta(),
+                    sub_command_data.standalone_name.toLowerCase(),
+                    null,
+                    sub_command_data.standalone_aliases,
+                    new BasicCommand() {
+                        @Override
+                        public void execute(@NotNull CommandSourceStack source, String @NotNull [] args) {
+                            handle_command(plugin, source.getSender(), command_name, prepend_arg(sub_command_id, args));
+                        }
+
+                        @Override
+                        public Collection<String> suggest(@NotNull CommandSourceStack source, String @NotNull [] args) {
+                            List<String> result = handle_standalone_tab_complete(plugin, source.getSender(), command_name, sub_command_id, args);
+                            return result != null ? result : Collections.emptyList();
+                        }
+                    }
+            );
+        }
     }
 
     public COMMAND_Entry get_registered_command(JavaPlugin plugin, String command_name){
@@ -262,6 +302,26 @@ public class MANAGER_Command {
     }
 
     public List<String> handle_tab_complete(JavaPlugin plugin, CommandSender sender, String command_name, String[] args){
+        return handle_tab_complete(plugin, sender, command_name, args, true);
+    }
+
+    public List<String> handle_standalone_tab_complete(JavaPlugin plugin, CommandSender sender, String command_name, String sub_command_id, String[] args){
+        DATA_Command command_data = get_command_data(command_name.toLowerCase());
+        DATA_Sub_command sub_command_data = command_data != null ? command_data.sub_commands.get(sub_command_id) : null;
+        if (!has_permission(sender, sub_command_data)) return null;
+
+        String[] typed_args = args.length == 0 ? new String[]{""} : args;
+        return handle_tab_complete(plugin, sender, command_name, prepend_arg(sub_command_id, typed_args), false);
+    }
+
+    private String[] prepend_arg(String first, String[] args){
+        String[] result = new String[args.length + 1];
+        result[0] = first;
+        System.arraycopy(args, 0, result, 1, args.length);
+        return result;
+    }
+
+    public List<String> handle_tab_complete(JavaPlugin plugin, CommandSender sender, String command_name, String[] args, boolean check_parent_permission){
         Player player = (sender instanceof Player) ? (Player) sender : null;
         if (player == null) return null;
 
@@ -269,7 +329,7 @@ public class MANAGER_Command {
         DATA_Command command_data = commands.get(command_name);
         COMMAND_Entry entry = get_registered_command(plugin, command_name);
 
-        if (!has_permission(player, command_data)){
+        if (check_parent_permission && !has_permission(player, command_data)){
             return null;
         }
         if (entry == null) return null;
@@ -288,9 +348,10 @@ public class MANAGER_Command {
         }
 
         if (args_length == 1) {
+            String typed_sub = args[0].toLowerCase();
             for (SUB_COMMAND_Entry sub_entry : entry.sub_commands.values()) {
                 DATA_Sub_command sub_command_data = command_data != null ? command_data.sub_commands.get(sub_entry.sub_command_name) : null;
-                if (has_permission(player, sub_command_data)) {
+                if (has_permission(player, sub_command_data) && sub_entry.sub_command_name.toLowerCase().contains(typed_sub)) {
                     completions.add(sub_entry.sub_command_name);
                 }
             }
@@ -331,7 +392,12 @@ public class MANAGER_Command {
             if (result != null) completions.addAll(result);
         }
 
-        return completions;
+        String typed_text = args[args_length - 1].toLowerCase();
+        List<String> filtered = new ArrayList<>();
+        for (String completion : completions) {
+            if (completion.toLowerCase().contains(typed_text)) filtered.add(completion);
+        }
+        return filtered.isEmpty() ? completions : filtered;
     }
 
     public void load(){
@@ -392,6 +458,11 @@ public class MANAGER_Command {
             sub_command_data.sub_command_id = sub_command_id;
             sub_command_data.permission = sub_permission;
             sub_command_data.description = sub_description;
+            ConfigurationSection standalone_section = sub_command_section.getConfigurationSection(sub_command_id + ".standalone");
+            if (standalone_section != null){
+                sub_command_data.standalone_name = standalone_section.getString("name", "");
+                sub_command_data.standalone_aliases = standalone_section.getStringList("aliases");
+            }
             ConfigurationSection sub_messages_section = sub_command_section.getConfigurationSection(sub_command_id + ".messages");
             if (sub_messages_section != null){
                 Map<String, List<String>> messages_map = new HashMap<>();
@@ -467,6 +538,8 @@ public class MANAGER_Command {
         return String.join("\n", list);
     }
 
+
+
     public void register_default(){
         register_command(CORE, "raidcore")
                 .logic((sender, args, holder) -> {
@@ -500,6 +573,7 @@ public class MANAGER_Command {
                     //m_config.append_to_config(CORE_NAME, List.of("config.yml"), lines);
                     //send_message(sender, get_command_data("raidcore").sub_commands.get("test").messages.get("success"), holder);
                 }).and()
+
 
                 .sub_command("particle").logic((sender, args, holder) -> {
                     DATA_Command command_data = get_command_data("raidcore");
@@ -716,26 +790,489 @@ public class MANAGER_Command {
                             switch (action) {
                                 case "stop" -> completions.add("all");
                                 case "remove" -> completions.addAll(m_particle.placed_cache.keySet());
-                                case "removenear" -> completions.addAll(List.of("3", "5", "10"));
+                                case "removenear" -> completions.addAll(List.of("3", "5", "10", "<radius>"));
                                 case "list" -> {}
                                 default -> completions.addAll(refs);
                             }
                         }
                         case 4 -> {
-                            if (action.equals("play")) completions.addAll(refs);
+                            if (action.equals("play") && !args[2].contains(":")) completions.addAll(refs);
                             else if (action.equals("playat")) {
                                 for (World world : Bukkit.getWorlds()) completions.add(world.getName());
                             }
                         }
                         case 5 -> {
-                            if (action.equals("playat")) completions.add(String.valueOf(player.getLocation().getBlockX()));
+                            if (action.equals("playat")) completions.addAll(List.of(String.valueOf(player.getLocation().getBlockX()), "<x>"));
                         }
                         case 6 -> {
-                            if (action.equals("playat")) completions.add(String.valueOf(player.getLocation().getBlockY()));
+                            if (action.equals("playat")) completions.addAll(List.of(String.valueOf(player.getLocation().getBlockY()), "<y>"));
                         }
                         case 7 -> {
-                            if (action.equals("playat")) completions.add(String.valueOf(player.getLocation().getBlockZ()));
+                            if (action.equals("playat")) completions.addAll(List.of(String.valueOf(player.getLocation().getBlockZ()), "<z>"));
                         }
+                    }
+                    return completions;
+                }).and()
+
+                .sub_command("hologram").logic((sender, args, holder) -> {
+                    DATA_Command command_data = get_command_data("raidcore");
+                    DATA_Sub_command sub_command_data = command_data.sub_commands.get("hologram");
+                    Map<String, List<String>> messages = sub_command_data.messages;
+
+                    String action = args.length > 1 ? args[1].toLowerCase() : "";
+                    String id = args.length > 2 ? args[2] : "";
+                    holder.set(NKEY.input.getKey(), id);
+
+                    if (action.equals("list")){
+                        List<DATA_Hologram_placed> placed_list = new ArrayList<>(m_hologram.placed_cache.values());
+                        if (placed_list.isEmpty()){
+                            send_message(sender, messages.get("list-empty"), holder);
+                            return;
+                        }
+                        placed_list.sort(Comparator.comparing((DATA_Hologram_placed p) -> p.id));
+
+                        holder.set(NKEY.input.getKey(), placed_list.size());
+                        send_message(sender, messages.get("list-header"), holder);
+                        for (DATA_Hologram_placed listed : placed_list){
+                            holder.set(NKEY.input.getKey(), listed.id);
+                            holder.set(NKEY.gui_ref.getKey(), listed.path.isEmpty() ? "-" : listed.plugin + ":" + listed.path);
+                            holder.set(NKEY.entry_name.getKey(), String.format(Locale.US, "%s %.1f %.1f %.1f", listed.world, listed.x, listed.y, listed.z));
+                            send_message(sender, messages.get("list-entry"), holder);
+                        }
+                        return;
+                    }
+
+                    if (id.isEmpty()){
+                        send_message(sender, messages.get("usage"), holder);
+                        return;
+                    }
+
+                    if (action.equals("create") || action.equals("createat")){
+                        boolean create_at = action.equals("createat");
+                        int text_start = create_at ? 7 : 3;
+                        Location create_location;
+
+                        if (create_at){
+                            if (args.length < 7){
+                                send_message(sender, messages.get("usage"), holder);
+                                return;
+                            }
+                            World create_world = Bukkit.getWorld(args[3]);
+                            if (create_world == null){
+                                holder.set(NKEY.input.getKey(), args[3]);
+                                send_message(sender, messages.get("world-not-found"), holder);
+                                return;
+                            }
+                            double[] create_coordinates = new double[3];
+                            for (int i = 0; i < 3; i++){
+                                try {
+                                    create_coordinates[i] = Double.parseDouble(args[4 + i]);
+                                } catch (NumberFormatException e){
+                                    holder.set(NKEY.input.getKey(), args[4 + i]);
+                                    send_message(sender, messages.get("invalid-number"), holder);
+                                    return;
+                                }
+                            }
+                            create_location = new Location(create_world, create_coordinates[0], create_coordinates[1], create_coordinates[2]);
+                        }else{
+                            if (!(sender instanceof Player create_player)){
+                                send_message(sender, messages.get("player-only"), holder);
+                                return;
+                            }
+                            create_location = create_player.getLocation();
+                        }
+
+                        if (!m_hologram.is_valid_id(id)){
+                            send_message(sender, messages.get("invalid-id"), holder);
+                            return;
+                        }
+                        if (m_hologram.placed_cache.containsKey(id)){
+                            send_message(sender, messages.get("exists"), holder);
+                            return;
+                        }
+
+                        String create_text = args.length > text_start
+                                ? String.join(" ", Arrays.copyOfRange(args, text_start, args.length))
+                                : m_hologram.default_text;
+                        m_hologram.create(id, create_location, create_text);
+                        send_message(sender, messages.get("create-success"), holder);
+                        return;
+                    }
+
+                    if (action.equals("place") || action.equals("placeat")){
+                        boolean place_at = action.equals("placeat");
+                        int mode_index = place_at ? 8 : 4;
+                        String ref = args.length > 3 ? args[3] : "";
+                        holder.set(NKEY.gui_ref.getKey(), ref);
+
+                        int split = ref.indexOf(':');
+                        if (split <= 0 || split == ref.length() - 1 || (place_at && args.length < 8)){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+
+                        String mode = args.length > mode_index ? args[mode_index].toLowerCase() : m_hologram.default_place_mode;
+                        if (!mode.equals("link") && !mode.equals("copy")){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+
+                        String place_plugin = ref.substring(0, split);
+                        String place_path = ref.substring(split + 1);
+                        if (m_hologram.get_hologram_data(place_plugin, place_path) == null){
+                            send_message(sender, messages.get("source-not-found"), holder);
+                            return;
+                        }
+
+                        Location place_location;
+                        if (place_at){
+                            World place_world = Bukkit.getWorld(args[4]);
+                            if (place_world == null){
+                                holder.set(NKEY.input.getKey(), args[4]);
+                                send_message(sender, messages.get("world-not-found"), holder);
+                                return;
+                            }
+                            double[] place_coordinates = new double[3];
+                            for (int i = 0; i < 3; i++){
+                                try {
+                                    place_coordinates[i] = Double.parseDouble(args[5 + i]);
+                                } catch (NumberFormatException e){
+                                    holder.set(NKEY.input.getKey(), args[5 + i]);
+                                    send_message(sender, messages.get("invalid-number"), holder);
+                                    return;
+                                }
+                            }
+                            place_location = new Location(place_world, place_coordinates[0], place_coordinates[1], place_coordinates[2]);
+                        }else{
+                            if (!(sender instanceof Player place_player)){
+                                send_message(sender, messages.get("player-only"), holder);
+                                return;
+                            }
+                            place_location = place_player.getLocation();
+                        }
+
+                        if (!m_hologram.is_valid_id(id)){
+                            send_message(sender, messages.get("invalid-id"), holder);
+                            return;
+                        }
+                        if (m_hologram.placed_cache.containsKey(id)){
+                            send_message(sender, messages.get("exists"), holder);
+                            return;
+                        }
+
+                        m_hologram.place(id, place_plugin, place_path, place_location, mode.equals("link"));
+                        send_message(sender, messages.get("place-success"), holder);
+                        return;
+                    }
+
+                    DATA_Hologram_placed placed = m_hologram.placed_cache.get(id);
+                    if (placed == null){
+                        send_message(sender, messages.get("not-found"), holder);
+                        return;
+                    }
+
+                    if (action.equals("delete")){
+                        m_hologram.remove_placed(id);
+                        send_message(sender, messages.get("delete-success"), holder);
+                        return;
+                    }
+
+                    if (action.equals("movehere")){
+                        if (!(sender instanceof Player move_player)){
+                            send_message(sender, messages.get("player-only"), holder);
+                            return;
+                        }
+                        m_hologram.move_placed(id, move_player.getLocation());
+                        send_message(sender, messages.get("move-success"), holder);
+                        return;
+                    }
+
+                    DATA_Hologram placed_data = m_hologram.get_placed_data(placed);
+
+                    if (action.equals("lines")){
+                        if (placed_data == null){
+                            send_message(sender, messages.get("source-not-found"), holder);
+                            return;
+                        }
+                        holder.set(NKEY.gui_ref.getKey(), id);
+                        send_message(sender, messages.get("lines-header"), holder);
+                        for (int i = 0; i < placed_data.lines.size(); i++){
+                            holder.set(NKEY.input.getKey(), i + 1);
+                            holder.set(NKEY.entry_name.getKey(), mini_message.escapeTags(placed_data.lines.get(i).text));
+                            send_message(sender, messages.get("lines-entry"), holder);
+                        }
+                        return;
+                    }
+
+                    if (action.equals("clicks")){
+                        if (args.length < 4){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        if (placed_data == null){
+                            send_message(sender, messages.get("source-not-found"), holder);
+                            return;
+                        }
+                        int list_line = args[3].equalsIgnoreCase("all") ? -1 : m_hologram.parse_line_index(args[3], placed_data.lines.size());
+                        if (list_line < 0 && !args[3].equalsIgnoreCase("all")){
+                            holder.set(NKEY.input.getKey(), args[3]);
+                            send_message(sender, messages.get("invalid-line"), holder);
+                            return;
+                        }
+                        Map<String, Object> click_raw = m_hologram.get_click_raw(placed_data, list_line);
+                        if (click_raw.isEmpty()){
+                            send_message(sender, messages.get("click-empty"), holder);
+                            return;
+                        }
+                        for (String click_key : click_raw.keySet()){
+                            holder.set(NKEY.input.getKey(), click_key);
+                            List<String> click_list = m_hologram.get_click_list(click_raw, click_key);
+                            if (click_list.isEmpty()){
+                                holder.set(NKEY.entry_name.getKey(), "(set in yml)");
+                                send_message(sender, messages.get("click-entry"), holder);
+                                continue;
+                            }
+                            for (int i = 0; i < click_list.size(); i++){
+                                holder.set(NKEY.entry_name.getKey(), (i + 1) + ". " + mini_message.escapeTags(click_list.get(i)));
+                                send_message(sender, messages.get("click-entry"), holder);
+                            }
+                        }
+                        return;
+                    }
+
+                    if (placed.linked){
+                        send_message(sender, messages.get("linked"), holder);
+                        return;
+                    }
+                    int size = placed_data != null ? placed_data.lines.size() : 0;
+
+                    if (action.equals("addclick") || action.equals("removeclick")){
+                        if (args.length < 6){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        int click_line = args[3].equalsIgnoreCase("all") ? -1 : m_hologram.parse_line_index(args[3], size);
+                        if (click_line < 0 && !args[3].equalsIgnoreCase("all")){
+                            holder.set(NKEY.input.getKey(), args[3]);
+                            send_message(sender, messages.get("invalid-line"), holder);
+                            return;
+                        }
+                        String click_type = args[4].toUpperCase(Locale.ROOT);
+                        boolean done;
+                        if (action.equals("addclick")){
+                            done = m_hologram.add_click(placed, click_line, click_type, String.join(" ", Arrays.copyOfRange(args, 5, args.length)));
+                        }else{
+                            int number;
+                            try {
+                                number = Integer.parseInt(args[5]);
+                            } catch (NumberFormatException e){
+                                holder.set(NKEY.input.getKey(), args[5]);
+                                send_message(sender, messages.get("invalid-number"), holder);
+                                return;
+                            }
+                            done = m_hologram.remove_click(placed, click_line, click_type, number - 1);
+                        }
+                        if (!done){
+                            holder.set(NKEY.input.getKey(), args[4]);
+                            send_message(sender, messages.get("invalid-value"), holder);
+                            return;
+                        }
+                        send_message(sender, messages.get("edit-success"), holder);
+                        return;
+                    }
+
+                    if (action.equals("addline")){
+                        if (args.length < 4){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        m_hologram.add_line(placed, -1, String.join(" ", Arrays.copyOfRange(args, 3, args.length)));
+                        send_message(sender, messages.get("edit-success"), holder);
+                        return;
+                    }
+
+                    if (action.equals("insertline") || action.equals("setline")){
+                        if (args.length < 5){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        boolean insert = action.equals("insertline");
+                        int text_index = m_hologram.parse_line_index(args[3], insert ? size + 1 : size);
+                        if (text_index < 0){
+                            holder.set(NKEY.input.getKey(), args[3]);
+                            send_message(sender, messages.get("invalid-line"), holder);
+                            return;
+                        }
+                        String line_text = String.join(" ", Arrays.copyOfRange(args, 4, args.length));
+                        if (insert) m_hologram.add_line(placed, text_index, line_text);
+                        else m_hologram.set_line_property(placed, text_index, "text", line_text);
+                        send_message(sender, messages.get("edit-success"), holder);
+                        return;
+                    }
+
+                    if (action.equals("removeline")){
+                        if (args.length < 4){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        int remove_index = m_hologram.parse_line_index(args[3], size);
+                        if (remove_index < 0){
+                            holder.set(NKEY.input.getKey(), args[3]);
+                            send_message(sender, messages.get("invalid-line"), holder);
+                            return;
+                        }
+                        m_hologram.remove_line(placed, remove_index);
+                        send_message(sender, messages.get("edit-success"), holder);
+                        return;
+                    }
+
+                    if (action.equals("moveline")){
+                        if (args.length < 5){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        int from_index = m_hologram.parse_line_index(args[3], size);
+                        int to_index = m_hologram.parse_line_index(args[4], size);
+                        if (from_index < 0 || to_index < 0){
+                            holder.set(NKEY.input.getKey(), from_index < 0 ? args[3] : args[4]);
+                            send_message(sender, messages.get("invalid-line"), holder);
+                            return;
+                        }
+                        m_hologram.move_line(placed, from_index, to_index);
+                        send_message(sender, messages.get("edit-success"), holder);
+                        return;
+                    }
+
+                    if (action.equals("lineprop")){
+                        if (args.length < 6){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        int prop_index = m_hologram.parse_line_index(args[3], size);
+                        if (prop_index < 0){
+                            holder.set(NKEY.input.getKey(), args[3]);
+                            send_message(sender, messages.get("invalid-line"), holder);
+                            return;
+                        }
+                        String line_value = String.join(" ", Arrays.copyOfRange(args, 5, args.length));
+                        if (!m_hologram.set_line_property(placed, prop_index, args[4], line_value)){
+                            holder.set(NKEY.input.getKey(), args[4]);
+                            send_message(sender, messages.get("invalid-value"), holder);
+                            return;
+                        }
+                        send_message(sender, messages.get("edit-success"), holder);
+                        return;
+                    }
+
+                    if (action.equals("set")){
+                        if (args.length < 5){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                        String setting_value = String.join(" ", Arrays.copyOfRange(args, 4, args.length));
+                        if (!m_hologram.set_setting(placed, args[3], setting_value)){
+                            holder.set(NKEY.input.getKey(), args[3]);
+                            send_message(sender, messages.get("invalid-value"), holder);
+                            return;
+                        }
+                        send_message(sender, messages.get("edit-success"), holder);
+                        return;
+                    }
+
+                    send_message(sender, messages.get("usage"), holder);
+                }).tab_logic((player, args) -> {
+                    List<String> completions = new ArrayList<>();
+                    String action = args[1].toLowerCase();
+
+                    List<String> refs = new ArrayList<>();
+                    for (Map.Entry<String, Map<String, DATA_Hologram>> plugin_entry : m_hologram.holograms.entrySet()) {
+                        for (String path : plugin_entry.getValue().keySet()) {
+                            refs.add(plugin_entry.getKey() + ":" + path);
+                        }
+                    }
+                    refs.sort(String.CASE_INSENSITIVE_ORDER);
+
+                    DATA_Hologram_placed tab_placed = args.length > 3 ? m_hologram.placed_cache.get(args[2]) : null;
+                    DATA_Hologram tab_data = tab_placed != null ? m_hologram.get_placed_data(tab_placed) : null;
+                    List<String> line_numbers = new ArrayList<>();
+                    if (tab_data != null) {
+                        for (int i = 1; i <= tab_data.lines.size(); i++) line_numbers.add(String.valueOf(i));
+                    }
+                    String x = String.valueOf(player.getLocation().getBlockX());
+                    String y = String.valueOf(player.getLocation().getBlockY());
+                    String z = String.valueOf(player.getLocation().getBlockZ());
+
+                    switch (args.length) {
+                        case 2 -> completions.addAll(List.of("create", "createat", "place", "placeat", "delete", "movehere", "list", "lines", "addline", "insertline", "setline", "removeline", "moveline", "lineprop", "set", "clicks", "addclick", "removeclick"));
+                        case 3 -> {
+                            if (!List.of("create", "createat", "place", "placeat", "list").contains(action)) {
+                                completions.addAll(m_hologram.placed_cache.keySet());
+                            }
+                        }
+                        case 4 -> {
+                            switch (action) {
+                                case "place", "placeat" -> completions.addAll(refs);
+                                case "createat" -> {
+                                    for (World world : Bukkit.getWorlds()) completions.add(world.getName());
+                                }
+                                case "set" -> completions.addAll(m_hologram.SETTING_HANDLERS.keySet());
+                                case "insertline", "setline", "removeline", "moveline", "lineprop" -> completions.addAll(line_numbers);
+                                case "clicks", "addclick", "removeclick" -> {
+                                    completions.add("all");
+                                    completions.addAll(line_numbers);
+                                }
+                            }
+                        }
+                        case 5 -> {
+                            switch (action) {
+                                case "place" -> completions.addAll(List.of("link", "copy"));
+                                case "placeat" -> {
+                                    for (World world : Bukkit.getWorlds()) completions.add(world.getName());
+                                }
+                                case "createat" -> completions.add(x);
+                                case "moveline" -> completions.addAll(line_numbers);
+                                case "lineprop" -> completions.addAll(m_hologram.LINE_HANDLERS.keySet());
+                                case "set" -> completions.addAll(m_hologram.get_property_suggestions(args[3]));
+                                case "addclick", "removeclick" -> completions.addAll(m_hologram.CLICK_TYPES);
+                            }
+                        }
+                        case 6 -> {
+                            switch (action) {
+                                case "createat" -> completions.add(y);
+                                case "placeat" -> completions.add(x);
+                                case "lineprop" -> completions.addAll(m_hologram.get_property_suggestions(args[4]));
+                                case "addclick" -> completions.addAll(List.of("[message]", "[command]", "[sound]", "[title]", "[actionbar]", "[hologram]"));
+                                case "removeclick" -> {
+                                    if (tab_data == null) break;
+                                    int click_line = args[3].equalsIgnoreCase("all") ? -1 : m_hologram.parse_line_index(args[3], tab_data.lines.size());
+                                    if (click_line < 0 && !args[3].equalsIgnoreCase("all")) break;
+                                    int count = m_hologram.get_click_list(m_hologram.get_click_raw(tab_data, click_line), args[4].toUpperCase(Locale.ROOT)).size();
+                                    for (int i = 1; i <= count; i++) completions.add(String.valueOf(i));
+                                }
+                            }
+                        }
+                        case 7 -> {
+                            if (action.equals("createat")) completions.add(z);
+                            if (action.equals("placeat")) completions.add(y);
+                        }
+                        case 8 -> {
+                            if (action.equals("placeat")) completions.add(z);
+                        }
+                        case 9 -> {
+                            if (action.equals("placeat")) completions.addAll(List.of("link", "copy"));
+                        }
+                    }
+                    if (args[args.length - 1].isEmpty()) {
+                        if (args.length == 3 && List.of("create", "createat", "place", "placeat").contains(action)) completions.add("<new-id>");
+                        boolean wants_text = switch (action) {
+                            case "create", "addline" -> args.length == 4;
+                            case "insertline", "setline" -> args.length == 5;
+                            case "createat" -> args.length == 8;
+                            default -> false;
+                        };
+                        if (wants_text) completions.add("<text>");
+                        int coordinate = action.equals("createat") ? args.length - 5 : action.equals("placeat") ? args.length - 6 : -1;
+                        if (coordinate >= 0 && coordinate < 3) completions.add(List.of("<x>", "<y>", "<z>").get(coordinate));
                     }
                     return completions;
                 }).and()
@@ -826,6 +1363,7 @@ public class MANAGER_Command {
                             completions.add("16");
                             completions.add("32");
                             completions.add("64");
+                            completions.add("<amount>");
                         }
                     }
                     return completions;
@@ -1204,8 +1742,9 @@ public class MANAGER_Command {
                                 }
                                 case "setitem" -> {
                                     for (int i = 0; i < 9; i++) completions.add(String.valueOf(i));
+                                    completions.add("<index>");
                                 }
-                                case "setslots", "addslots", "removeslots" -> completions.addAll(List.of("9", "18", "27", "36", "45", "54", "60"));
+                                case "setslots", "addslots", "removeslots" -> completions.addAll(List.of("9", "18", "27", "36", "45", "54", "60", "<amount>"));
                                 case "allow" -> {
                                     for (Player online_player : Bukkit.getOnlinePlayers()) completions.add(online_player.getName());
                                 }
@@ -1221,6 +1760,12 @@ public class MANAGER_Command {
                         }
                     }
                     return completions;
+                }).and()
+
+                .sub_command("currency").logic((sender, args, holder) -> {
+                    m_currency.handle_admin(sender, args);
+                }).tab_logic((player, args) -> {
+                    return m_currency.admin_completions(args);
                 }).and()
 
                 .sub_command("gui").logic((sender, args, holder) -> {
@@ -1289,7 +1834,9 @@ public class MANAGER_Command {
                             }
                             completions.addAll(refs);
                         }
-                        case 4 -> completions.addAll(refs);
+                        case 4 -> {
+                            if (!args[2].contains(":")) completions.addAll(refs);
+                        }
                     }
                     return completions;
                 }).and()
@@ -1360,7 +1907,9 @@ public class MANAGER_Command {
                             }
                             completions.addAll(refs);
                         }
-                        case 4 -> completions.addAll(refs);
+                        case 4 -> {
+                            if (!args[2].contains(":")) completions.addAll(refs);
+                        }
                     }
                     return completions;
                 }).and()
@@ -1374,11 +1923,11 @@ public class MANAGER_Command {
                     String song = args.length > 2 ? args[2] : "";
 
                     if (action.equals(MUSIC_PAUSE) || action.equals(MUSIC_RESUME)){
-                        Player pause_target = m_music.resolve_music_target(sender, args, 2, holder, messages);
-                        if (pause_target == null) return;
+                        String pause_key = m_music.resolve_key(sender, args.length > 2 ? args[2] : "", holder, messages);
+                        if (pause_key == null) return;
 
                         boolean pausing = action.equals(MUSIC_PAUSE);
-                        boolean changed = pausing ? m_music.pause_song(pause_target) : m_music.resume_song(pause_target);
+                        boolean changed = pausing ? m_music.pause_key(pause_key) : m_music.resume_key(pause_key);
                         String message_id = (pausing ? "pause" : "resume") + (changed ? "-success" : "-failed");
                         send_message(sender, messages.get(message_id), holder);
                         return;
@@ -1390,23 +1939,103 @@ public class MANAGER_Command {
                             return;
                         }
 
-                        Player remove_target = m_music.resolve_music_target(sender, args, 3, holder, messages);
-                        if (remove_target == null) return;
+                        String remove_key = m_music.resolve_key(sender, args.length > 3 ? args[3] : "", holder, messages);
+                        if (remove_key == null) return;
 
                         DATA_Music found = m_music.get_music(song);
                         if (found == null) found = m_music.find_by_name(song);
                         holder.set(MANAGER_Music.KEY_ID, found != null ? found.id : song);
 
-                        boolean removed = found != null && m_music.remove_queued(remove_target, found.id);
+                        boolean removed = found != null && m_music.remove_queued(remove_key, found.id);
                         send_message(sender, messages.get(removed ? "remove-success" : "not-queued"), holder);
                         return;
                     }
 
                     if (action.equals(MUSIC_SKIP)){
-                        Player skip_target = m_music.resolve_music_target(sender, args, 2, holder, messages);
-                        if (skip_target == null) return;
+                        String skip_key = m_music.resolve_key(sender, args.length > 2 ? args[2] : "", holder, messages);
+                        if (skip_key == null) return;
 
-                        send_message(sender, messages.get(m_music.skip_song(skip_target) ? "skip-success" : "nothing-playing"), holder);
+                        send_message(sender, messages.get(m_music.skip_key(skip_key) ? "skip-success" : "nothing-playing"), holder);
+                        return;
+                    }
+
+                    if (action.equals(MUSIC_STOP)){
+                        String stop_input = args.length > 2 ? args[2] : "";
+
+                        if (stop_input.equalsIgnoreCase("all")){
+                            holder.set(NKEY.input.getKey(), m_music.stop_all());
+                            send_message(sender, messages.get("stop-all-success"), holder);
+                            return;
+                        }
+
+                        if (stop_input.regionMatches(true, 0, MANAGER_Music.ID_PREFIX, 0, MANAGER_Music.ID_PREFIX.length())){
+                            String stop_id = stop_input.substring(MANAGER_Music.ID_PREFIX.length());
+                            holder.set(NKEY.input.getKey(), stop_id);
+                            send_message(sender, messages.get(m_music.stop_session(stop_id) ? "stop-id-success" : "stop-id-missing"), holder);
+                            return;
+                        }
+
+                        String stop_key = m_music.resolve_key(sender, stop_input, holder, messages);
+                        if (stop_key == null) return;
+
+                        send_message(sender, messages.get(m_music.stop_key(stop_key) > 0 ? "stop-success" : "nothing-playing"), holder);
+                        return;
+                    }
+
+                    if (action.equals(MUSIC_LIST)){
+                        List<DATA_Music_session> active_sessions = m_music.get_sessions();
+                        if (active_sessions.isEmpty()){
+                            send_message(sender, messages.get("list-empty"), holder);
+                            return;
+                        }
+
+                        holder.set(NKEY.input.getKey(), active_sessions.size());
+                        send_message(sender, messages.get("list-header"), holder);
+                        for (DATA_Music_session active_session : active_sessions){
+                            holder.set(MANAGER_Music.KEY_SESSION, active_session.id);
+                            holder.set(MANAGER_Music.KEY_ID, active_session.music.id);
+                            holder.set(NKEY.entry_name.getKey(), m_music.describe_session(active_session));
+                            send_message(sender, messages.get("list-entry"), holder);
+                        }
+                        return;
+                    }
+
+                    if (action.equals(MUSIC_QUEUE)){
+                        String queue_action = args.length > 2 ? args[2].toLowerCase() : "";
+                        if (!List.of("list", "clear", "shuffle").contains(queue_action)){
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+
+                        String queue_key = m_music.resolve_key(sender, args.length > 3 ? args[3] : "", holder, messages);
+                        if (queue_key == null) return;
+
+                        switch (queue_action) {
+                            case "clear" -> {
+                                holder.set(NKEY.input.getKey(), m_music.clear_queue(queue_key));
+                                send_message(sender, messages.get("queue-clear-success"), holder);
+                            }
+                            case "shuffle" -> {
+                                holder.set(NKEY.input.getKey(), m_music.shuffle_queue(queue_key));
+                                send_message(sender, messages.get("queue-shuffle-success"), holder);
+                            }
+                            default -> {
+                                List<MANAGER_Music.Queued_song> queued_list = m_music.get_queue(queue_key);
+                                if (queued_list.isEmpty()){
+                                    send_message(sender, messages.get("queue-empty"), holder);
+                                    return;
+                                }
+
+                                holder.set(NKEY.input.getKey(), queued_list.size());
+                                send_message(sender, messages.get("queue-header"), holder);
+                                int position = 1;
+                                for (MANAGER_Music.Queued_song queued_song : queued_list){
+                                    holder.set(MANAGER_Music.KEY_POSITION, position++);
+                                    holder.set(MANAGER_Music.KEY_ID, queued_song.music().id);
+                                    send_message(sender, messages.get("queue-entry"), holder);
+                                }
+                            }
+                        }
                         return;
                     }
 
@@ -1570,8 +2199,13 @@ public class MANAGER_Command {
                         Player target = m_music.resolve_music_target(sender, args, 3, holder, messages);
                         if (target == null) return;
 
-                        m_music.play_song(music, target, null, volume, mode.equals(MUSIC_QUEUE), loop);
-                        send_message(sender, messages.get("play-success"), holder);
+                        MANAGER_Music.Play_result play_result = m_music.start_song(music, target, null, null, volume, mode.equals(MUSIC_QUEUE), loop);
+                        if (play_result == null){
+                            send_message(sender, messages.get("play-failed"), holder);
+                            return;
+                        }
+                        holder.set(MANAGER_Music.KEY_SESSION, play_result.session() != null ? play_result.session().id : "-");
+                        send_message(sender, messages.get(play_result.queued() ? "queued-success" : "play-success"), holder);
                         return;
                     }
 
@@ -1602,14 +2236,43 @@ public class MANAGER_Command {
                     Location location = new Location(world, coordinates[0], coordinates[1], coordinates[2]);
                     holder.set(MANAGER_Music.KEY_LOCATION, String.format(Locale.US, "%s %.1f %.1f %.1f", world.getName(), coordinates[0], coordinates[1], coordinates[2]));
 
-                    m_music.play_song(music, null, location, volume);
-                    send_message(sender, messages.get("playat-success"), holder);
+                    // optional after volume, any order: loop | queue | now | <channel>
+                    String channel = null;
+                    boolean at_queue = false;
+                    boolean at_loop = false;
+                    for (int i = 8; i < args.length; i++){
+                        String token = args[i];
+                        if (token.equalsIgnoreCase(MUSIC_LOOP)) at_loop = true;
+                        else if (token.equalsIgnoreCase(MUSIC_QUEUE)) at_queue = true;
+                        else if (token.equalsIgnoreCase(MUSIC_NOW)) at_queue = false;
+                        else if (channel == null) channel = token;
+                        else {
+                            send_message(sender, messages.get("usage"), holder);
+                            return;
+                        }
+                    }
+                    if (at_queue && channel == null){
+                        send_message(sender, messages.get("channel-required"), holder);
+                        return;
+                    }
+                    holder.set(MANAGER_Music.KEY_CHANNEL, channel != null ? channel : "-");
+
+                    MANAGER_Music.Play_result at_result = m_music.start_song(music, null, location, channel, volume, at_queue, at_loop);
+                    if (at_result == null){
+                        send_message(sender, messages.get("play-failed"), holder);
+                        return;
+                    }
+                    holder.set(MANAGER_Music.KEY_SESSION, at_result.session() != null ? at_result.session().id : "-");
+                    send_message(sender, messages.get(at_result.queued() ? "queued-success" : "playat-success"), holder);
                 }).tab_logic((player, args) -> {
                     List<String> completions = new ArrayList<>();
                     String action = args.length > 2 ? args[1].toLowerCase() : "";
 
                     switch (args.length) {
-                        case 2 -> completions.addAll(MUSIC_ACTIONS);
+                        case 2 -> {
+                            completions.addAll(MUSIC_ACTIONS);
+                            for (Player online_player : Bukkit.getServer().getOnlinePlayers()) completions.add(online_player.getName());
+                        }
                         case 3 -> {
                             switch (action) {
                                 case MUSIC_PLAY, MUSIC_PLAY_AT -> {
@@ -1618,9 +2281,16 @@ public class MANAGER_Command {
                                         completions.add(m_music.music_label(music));
                                 }
                                 case MUSIC_IMPORT -> completions.addAll(m_music.list_midis());
-                                case MUSIC_SKIP, MUSIC_PAUSE, MUSIC_RESUME -> {
-                                    for (Player online_player : Bukkit.getServer().getOnlinePlayers()) completions.add(online_player.getName());
+                                case MUSIC_CREATE -> {
+                                    if (args[2].isEmpty()) completions.add("<new-song-name>");
                                 }
+                                case MUSIC_SKIP, MUSIC_PAUSE, MUSIC_RESUME -> completions.addAll(m_music.target_completions());
+                                case MUSIC_STOP -> {
+                                    completions.add("all");
+                                    completions.addAll(m_music.target_completions());
+                                    for (String session_id : m_music.sessions.keySet()) completions.add(MANAGER_Music.ID_PREFIX + session_id);
+                                }
+                                case MUSIC_QUEUE -> completions.addAll(List.of("list", "clear", "shuffle"));
                                 case MUSIC_DELETE, MUSIC_EXPORT, MUSIC_REMOVE -> {
                                     for (DATA_Music music : m_music.get_sorted())
                                         completions.add(m_music.music_label(music));
@@ -1628,26 +2298,36 @@ public class MANAGER_Command {
                             }
                         }
                         case 4 -> {
-                            if (action.equals(MUSIC_PLAY) || action.equals(MUSIC_CREATE) || action.equals(MUSIC_REMOVE)) {
+                            if (action.equals(MUSIC_PLAY) || action.equals(MUSIC_CREATE)) {
                                 for (Player online_player : Bukkit.getServer().getOnlinePlayers()) completions.add(online_player.getName());
+                            } else if (action.equals(MUSIC_REMOVE) || action.equals(MUSIC_QUEUE)) {
+                                completions.addAll(m_music.target_completions());
                             } else if (action.equals(MUSIC_PLAY_AT)) {
                                 for (World world : Bukkit.getWorlds()) completions.add(world.getName());
+                            } else if (action.equals(MUSIC_IMPORT) && args[3].isEmpty()) {
+                                completions.addAll(List.of("0", "1", "2", "4", "<delay-ticks>"));
                             }
                         }
                         case 5 -> {
-                            if (action.equals(MUSIC_PLAY)) completions.add(String.valueOf(MANAGER_Music.DEFAULT_PLAY_VOLUME));
-                            else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockX()));
+                            if (action.equals(MUSIC_PLAY)) completions.addAll(List.of("0.5", "1.0", "2.0", "<volume>"));
+                            else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.addAll(List.of(String.valueOf(player.getLocation().getBlockX()), "<x>"));
                         }
                         case 6 -> {
                             if (action.equals(MUSIC_PLAY)) completions.addAll(MUSIC_MODES);
-                            else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockY()));
+                            else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.addAll(List.of(String.valueOf(player.getLocation().getBlockY()), "<y>"));
                         }
                         case 7 -> {
                             if (action.equals(MUSIC_PLAY)) completions.add(MUSIC_LOOP);
-                            else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.add(String.valueOf(player.getLocation().getBlockZ()));
+                            else if (action.equals(MUSIC_PLAY_AT) && player != null) completions.addAll(List.of(String.valueOf(player.getLocation().getBlockZ()), "<z>"));
                         }
                         case 8 -> {
-                            if (action.equals(MUSIC_PLAY_AT)) completions.add(String.valueOf(MANAGER_Music.DEFAULT_PLAY_VOLUME));
+                            if (action.equals(MUSIC_PLAY_AT)) completions.addAll(List.of("0.5", "1.0", "2.0", "<volume>"));
+                        }
+                        case 9, 10, 11 -> {
+                            if (action.equals(MUSIC_PLAY_AT)) {
+                                completions.addAll(List.of(MUSIC_LOOP, MUSIC_QUEUE, MUSIC_NOW));
+                                completions.addAll(m_music.channel_names());
+                            }
                         }
                     }
                     return completions;

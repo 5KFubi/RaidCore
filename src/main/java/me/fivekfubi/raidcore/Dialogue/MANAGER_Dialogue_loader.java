@@ -148,7 +148,7 @@ public class MANAGER_Dialogue_loader {
 
         ConfigurationSection actions_section = section.getConfigurationSection("actions");
         if (actions_section != null) {
-            b.action_data = m_item.get_action_data(CORE_NAME, actions_section);
+            b.action_data = m_item.get_action_data(CORE_NAME, actions_section, path_string);
         } else if (parent != null) {
             b.action_data = parent.action_data;
         }

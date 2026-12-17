@@ -25,6 +25,10 @@ commands:
         permission: "raidcore.admin.use.reload"
         description:
           - "Base reload command."
+        # Uncomment to also register this sub command as its own command (restart required)
+        #standalone:
+        #  name: "rreload"
+        #  aliases: []
         messages:
           missing-permission:
             - "You don't have permission to use /raidcore reload"
@@ -43,6 +47,10 @@ commands:
         permission: "raidcore.admin.use.particle"
         description:
           - "Plays any loaded particle."
+        # Uncomment to also register this sub command as its own command (restart required)
+        standalone:
+          name: "rparticle"
+          aliases: ["rpar"]
         messages:
           missing-permission:
             - "You don't have permission to use /raidcore particle"
@@ -94,10 +102,93 @@ commands:
             - " <dark_gray>- <green>%input% <yellow>%gui-ref% <dark_gray>| <gray>%entry-name%"
           list-empty:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>No placed particles."
+      hologram:
+        permission: "raidcore.admin.use.hologram"
+        description:
+          - "Places and edits holograms."
+        # Uncomment to also register this sub command as its own command (restart required)
+        standalone:
+          name: "rholo"
+          aliases: []
+        messages:
+          missing-permission:
+            - "You don't have permission to use /raidcore hologram"
+          usage:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Hologram commands"
+            - "<dark_gray>・<gray>hologram create <id> [text]"
+            - "<dark_gray>・<gray>hologram createat <id> <world> <x> <y> <z> [text]"
+            - "<dark_gray>・<gray>hologram place <id> <plugin>:<path> [link|copy]"
+            - "<dark_gray>・<gray>hologram placeat <id> <plugin>:<path> <world> <x> <y> <z> [link|copy]"
+            - "<dark_gray>・<gray>hologram delete <id>"
+            - "<dark_gray>・<gray>hologram movehere <id>"
+            - "<dark_gray>・<gray>hologram list"
+            - "<dark_gray>・<gray>hologram lines <id>"
+            - "<dark_gray>・<gray>hologram addline <id> <text>"
+            - "<dark_gray>・<gray>hologram insertline <id> <line> <text>"
+            - "<dark_gray>・<gray>hologram setline <id> <line> <text>"
+            - "<dark_gray>・<gray>hologram removeline <id> <line>"
+            - "<dark_gray>・<gray>hologram moveline <id> <from> <to>"
+            - "<dark_gray>・<gray>hologram lineprop <id> <line> <property> <value>"
+            - "<dark_gray>・<gray>hologram set <id> <property> <value>"
+            - "<dark_gray>・<gray>hologram clicks <id> <line|all>"
+            - "<dark_gray>・<gray>hologram addclick <id> <line|all> <click> <executable>"
+            - "<dark_gray>・<gray>hologram removeclick <id> <line|all> <click> <number>"
+            - " "
+          player-only:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>This action can only be used by a player."
+          world-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>World not found: <yellow>%input%"
+          invalid-number:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Invalid number: <yellow>%input%"
+          invalid-id:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Invalid id <yellow>%input% <gray>(letters, numbers, _ and - only)"
+          exists:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>A hologram with id <yellow>%input% <red>already exists"
+          not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>No placed hologram with id <yellow>%input%"
+          source-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Hologram file not found: <yellow>%gui-ref%"
+          linked:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Hologram <yellow>%input% <red>is linked to its file and can't be edited. Place it again with <yellow>copy"
+          invalid-line:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Invalid line: <yellow>%input%"
+          invalid-value:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Invalid property or value for <yellow>%input%"
+          create-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Created hologram <green>%input%"
+          place-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Placed <yellow>%gui-ref% <dark_gray>(id <green>%input%<dark_gray>)"
+          delete-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Deleted hologram <green>%input%"
+          move-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Moved hologram <green>%input%"
+          edit-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Updated hologram <green>%input%"
+          list-header:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Placed holograms <dark_gray>(<green>%input%<dark_gray>)"
+          list-entry:
+            - " <dark_gray>- <green>%input% <yellow>%gui-ref% <dark_gray>| <gray>%entry-name%"
+          list-empty:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>No placed holograms."
+          lines-header:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Lines of <green>%gui-ref%"
+          lines-entry:
+            - " <dark_gray>- <green>%input% <dark_gray>| <white>%entry-name%"
+          click-entry:
+            - " <dark_gray>- <green>%input% <dark_gray>| <white>%entry-name%"
+          click-empty:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>No click actions."
       give:
         permission: "baseraiders.base.admin.use.give"
         description:
           - "Base give command."
+        # Uncomment to also register this sub command as its own command (restart required)
+        standalone:
+          name: "rgive"
+          aliases: []
         messages:
           missing-permission:
             - "You don't have permission to use /base give"
@@ -124,10 +215,49 @@ commands:
             - " "
             - "<dark_gray>[<gold><b>BR</b><dark_gray>] - <gray>You have received <yellow>%item-name% <dark_gray>(x%item-amount%)"
             - " "
+      currency:
+        permission: "raidcore.admin.use.currency"
+        description:
+          - "Gives, takes and sets currencies."
+        # Uncomment to also register this sub command as its own command (restart required)
+        standalone:
+          name: "rcurrency"
+          aliases: []
+        messages:
+          missing-permission:
+            - "You don't have permission to use /raidcore currency"
+          usage:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>currency <give|take|set> <player> <currency> <amount>"
+          command-usage:
+            - "<red>Usage: pay <player> <amount>"
+          balance:
+            - "<gray>Balance: <white>%currency-amount% %currency-name%"
+          pay-sent:
+            - "<gray>Sent <white>%currency-amount% <gray>to <green>%target-name%"
+          pay-received:
+            - "<gray>Received <white>%currency-amount% <gray>from <green>%target-name%"
+          pay-full:
+            - "<red>%target-name% can't hold that much"
+          admin-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <green>%target-name% <gray>now has <white>%currency-amount%"
+          admin-failed:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Nothing changed for %target-name%"
+          target-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Player not found: <yellow>%target-name%"
+          currency-not-found:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Currency not found: <yellow>%input%"
+          invalid-number:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Invalid number: <yellow>%input%"
+          player-only:
+            - "<red>This action can only be used by a player."
       recipe:
         permission: "raidcore.admin.use.recipe"
         description:
           - "Unlocks a recipe in the recipe book."
+        # Uncomment to also register this sub command as its own command (restart required)
+        #standalone:
+        #  name: "rrecipe"
+        #  aliases: []
         messages:
           missing-permission:
             - "You don't have permission to use /raidcore recipe"
@@ -142,6 +272,10 @@ commands:
         permission: "raidcore.admin.use.storage"
         description:
           - "Admin commands for storages."
+        # Uncomment to also register this sub command as its own command (restart required)
+        #standalone:
+        #  name: "rstorage"
+        #  aliases: []
         messages:
           missing-permission:
             - "You don't have permission to use /raidcore storage"
@@ -226,6 +360,10 @@ commands:
         permission: "raidcore.admin.use.gui"
         description:
           - "Opens any loaded GUI."
+        # Uncomment to also register this sub command as its own command (restart required)
+        #standalone:
+        #  name: "rgui"
+        #  aliases: []
         messages:
           missing-permission:
             - "You don't have permission to use /raidcore gui"
@@ -248,6 +386,10 @@ commands:
         permission: "raidcore.admin.use.dialogue"
         description:
           - "Opens any loaded dialogue."
+        # Uncomment to also register this sub command as its own command (restart required)
+        #standalone:
+        #  name: "rdialogue"
+        #  aliases: ["dialogue"]
         messages:
           missing-permission:
             - "You don't have permission to use /raidcore dialogue"
@@ -270,6 +412,10 @@ commands:
         permission: "raidcore.admin.use.music"
         description:
           - "Play, create and delete songs of the music editor."
+        # Uncomment to also register this sub command as its own command (restart required)
+        #standalone:
+        #  name: "rmusic"
+        #  aliases: []
         messages:
           missing-permission:
             - "You don't have permission to use /raidcore music"
@@ -278,11 +424,14 @@ commands:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Music commands"
             - "<dark_gray>・<gray>music [player]"
             - "<dark_gray>・<gray>music play <song|random> [player] [volume] [now|queue] [loop]"
-            - "<dark_gray>・<gray>music skip [player]"
-            - "<dark_gray>・<gray>music pause [player]"
-            - "<dark_gray>・<gray>music resume [player]"
-            - "<dark_gray>・<gray>music remove <song> [player]"
-            - "<dark_gray>・<gray>music playat <song|random> <world> <x> <y> <z> [volume]"
+            - "<dark_gray>・<gray>music stop [player|channel:<name>|id:<id>|all]"
+            - "<dark_gray>・<gray>music list"
+            - "<dark_gray>・<gray>music queue <list|clear|shuffle> [player|channel:<name>]"
+            - "<dark_gray>・<gray>music skip [player|channel:<name>]"
+            - "<dark_gray>・<gray>music pause [player|channel:<name>]"
+            - "<dark_gray>・<gray>music resume [player|channel:<name>]"
+            - "<dark_gray>・<gray>music remove <song> [player|channel:<name>]"
+            - "<dark_gray>・<gray>music playat <song|random> <world> <x> <y> <z> [volume] [channel] [now|queue] [loop]"
             - "<dark_gray>・<gray>music create <song> [player]"
             - "<dark_gray>・<gray>music import <file.mid> [delay]"
             - "<dark_gray>・<gray>music export <song>"
@@ -319,9 +468,15 @@ commands:
           invalid-number:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Invalid number: <yellow>%input%"
           play-success:
-            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Playing <yellow>%music-id% <gray>for <green>%target-name% <dark_gray>(volume %music-volume%)"
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Playing <yellow>%music-id% <gray>for <green>%target-name% <dark_gray>(id %music-session%, volume %music-volume%)"
           playat-success:
-            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Playing <yellow>%music-id% <gray>at <green>%music-location% <dark_gray>(volume %music-volume%)"
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Playing <yellow>%music-id% <gray>at <green>%music-location% <dark_gray>(id %music-session%, volume %music-volume%)"
+          queued-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Queued <yellow>%music-id% <gray>on <green>%music-channel%"
+          play-failed:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Could not start the song (too many songs playing)."
+          channel-required:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>Queueing at a location needs a channel name."
           create-success:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Created <yellow>%music-id%<gray>, opened the editor for <green>%target-name%"
           delete-success:
@@ -342,3 +497,29 @@ commands:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>That song has no notes to export."
           export-success:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Exported <yellow>%music-id% <dark_gray>(%music-tracks% tracks, %music-skipped% skipped) <gray>to the Music folder"
+          stop-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Stopped the music for <green>%target-name%"
+          stop-all-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Stopped <yellow>%input% <gray>song(s)"
+          stop-id-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Stopped song <green>%input%"
+          stop-id-missing:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <red>No playing song with id <yellow>%input%"
+          list-header:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Playing songs <dark_gray>(<green>%input%<dark_gray>)"
+          list-entry:
+            - " <dark_gray>- <green>%music-session% <yellow>%music-id% <dark_gray>| <gray>%entry-name%"
+          list-empty:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>No songs are playing."
+          queue-header:
+            - " "
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Queue of <green>%target-name% <dark_gray>(<green>%input%<dark_gray>)"
+          queue-entry:
+            - " <dark_gray>%music-position%. <yellow>%music-id%"
+          queue-empty:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>The queue of <yellow>%target-name% <gray>is empty."
+          queue-clear-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Cleared <yellow>%input% <gray>song(s) from the queue of <green>%target-name%"
+          queue-shuffle-success:
+            - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>Shuffled <yellow>%input% <gray>song(s) in the queue of <green>%target-name%"

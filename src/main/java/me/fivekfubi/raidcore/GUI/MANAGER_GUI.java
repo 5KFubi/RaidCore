@@ -804,6 +804,8 @@ public class MANAGER_GUI implements Listener {
                 true
         );
 
+        register_slot_type("storage", (player, g_inventory, slot, item) -> m_storage.is_input_slot(g_inventory, slot), true);
+        //EXAMPLE m_gui.register_slot_type("sword-slot", (player, g_inventory, slot, item) -> item.getType().name().endsWith("_SWORD"), false);
         register_item_type("storage",
                 (
                         player,
@@ -1023,6 +1025,7 @@ public class MANAGER_GUI implements Listener {
             interrupt_group(group, g_inventory, group_id);
         }
 
+        if (new_page != page_number) release_slots(player, g_inventory, group_id);
         player_pages.put(group_id, new_page);
 
         Map<String, Object> hook_data = new HashMap<>();
@@ -1746,13 +1749,84 @@ public class MANAGER_GUI implements Listener {
         Map<String, Object> drag_data = new HashMap<>();
         drag_data.put("raw_slots", event.getRawSlots());
         if (fire_hook("gui-drag", drag_player, g_inventory, event, drag_data).cancelled) return;
-        if (!g_inventory.present_item_types.containsValue("storage")) return;
-        if (m_storage.touches_storage(event, g_inventory)
+        boolean has_storage = g_inventory.present_item_types.containsValue("storage");
+        if (has_storage && m_storage.touches_storage(event, g_inventory)
                 && !m_storage.allow(event.getWhoClicked().getUniqueId(), g_inventory)) {
             event.setCancelled(true);
             return;
         }
-        Bukkit.getScheduler().runTaskLater(CORE, () -> m_storage.sync_gui(g_inventory), 1L);
+
+        Set<Integer> blocked = new HashSet<>();
+        for (int raw : event.getRawSlots()) {
+            if (raw < top_inventory.getSize() && !can_place(drag_player, g_inventory, raw, event.getOldCursor())) blocked.add(raw);
+        }
+        if (!blocked.isEmpty()) {
+            event.setCancelled(true);
+            apply_partial_drag(drag_player, g_inventory, event, blocked);
+        }
+
+        if (has_slot_types(g_inventory)) Bukkit.getScheduler().runTaskLater(CORE, () -> sync_slots(drag_player, g_inventory), 1L);
+    }
+
+    public void apply_partial_drag(Player player, GUI_Inventory g_inventory, InventoryDragEvent event, Set<Integer> blocked) {
+        org.bukkit.inventory.InventoryView view = event.getView();
+        ItemStack old_cursor = event.getOldCursor().clone();
+        Map<Integer, ItemStack> placed = new HashMap<>();
+        Map<Integer, ItemStack> before = new HashMap<>();
+        int left = event.getCursor() != null ? event.getCursor().getAmount() : 0;
+
+        for (Map.Entry<Integer, ItemStack> entry : event.getNewItems().entrySet()) {
+            int raw = entry.getKey();
+            ItemStack current = view.getItem(raw);
+            if (blocked.contains(raw)) {
+                int current_amount = current == null || current.getType().isAir() ? 0 : current.getAmount();
+                left += entry.getValue().getAmount() - current_amount;
+            } else {
+                placed.put(raw, entry.getValue().clone());
+                before.put(raw, current == null ? null : current.clone());
+            }
+        }
+        if (placed.isEmpty()) return;
+
+        int cursor_amount = left;
+        Bukkit.getScheduler().runTask(CORE, () -> {
+            if (!player.isOnline() || player.getOpenInventory().getTopInventory().getHolder() != g_inventory) return;
+            if (!old_cursor.equals(player.getItemOnCursor())) return;
+            for (Map.Entry<Integer, ItemStack> entry : before.entrySet()) {
+                if (!Objects.equals(view.getItem(entry.getKey()), entry.getValue())) return;
+            }
+
+            placed.forEach(view::setItem);
+
+            ItemStack cursor = old_cursor.clone();
+            cursor.setAmount(Math.max(cursor_amount, 1));
+            player.setItemOnCursor(cursor_amount > 0 ? cursor : null);
+        });
+    }
+
+    public void handle_shift_into_gui(Player player, GUI_Inventory g_inventory, InventoryClickEvent event) {
+        ItemStack item = event.getCurrentItem();
+        if (item == null || item.getType().isAir()) return;
+
+        int left = move_into_slots(player, g_inventory, item);
+        if (left < item.getAmount()) {
+            ItemStack rest = item.clone();
+            rest.setAmount(Math.max(left, 1));
+            event.setCurrentItem(left > 0 ? rest : null);
+            return;
+        }
+
+        boolean from_hotbar = event.getSlot() < 9;
+        int end = from_hotbar ? 36 : 9;
+
+        for (int slot = from_hotbar ? 9 : 0; slot < end; slot++) {
+            ItemStack current = player.getInventory().getItem(slot);
+            if (current != null && !current.getType().isAir()) continue;
+
+            player.getInventory().setItem(slot, item.clone());
+            event.setCurrentItem(null);
+            return;
+        }
     }
 
     @EventHandler
@@ -1765,7 +1839,8 @@ public class MANAGER_GUI implements Listener {
 
         fire_hook("gui-close", player, g_inventory, event, null);
 
-        m_storage.sync_gui(g_inventory);
+        sync_slots(player, g_inventory);
+        release_slots(player, g_inventory, null);
 
         Bukkit.getScheduler().runTaskLater(CORE, () -> {
             InventoryHolder current_holder = player.getOpenInventory().getTopInventory().getHolder();
@@ -1802,6 +1877,15 @@ public class MANAGER_GUI implements Listener {
                 if (m_storage.touches_storage(event, g_inventory)
                         && !m_storage.allow(player.getUniqueId(), g_inventory)) {
                     event.setCancelled(true);
+                    return;
+                }
+
+                if (event.getClickedInventory() != top_inventory && event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
+                    event.setCancelled(true);
+                    handle_shift_into_gui(player, g_inventory, event);
+                    if (has_slot_types(g_inventory)) {
+                        Bukkit.getScheduler().runTaskLater(CORE, () -> sync_slots(player, g_inventory), 1L);
+                    }
                     return;
                 }
 
@@ -1850,16 +1934,20 @@ public class MANAGER_GUI implements Listener {
                     }
                 }
 
-                if (g_inventory.present_item_types.containsValue("storage")) {
-                    Bukkit.getScheduler().runTaskLater(CORE, () -> m_storage.sync_gui(g_inventory), 1L);
+                if (has_slot_types(g_inventory)) {
+                    Bukkit.getScheduler().runTaskLater(CORE, () -> sync_slots(player, g_inventory), 1L);
                 }
 
                 Inventory clicked_inventory = event.getClickedInventory();
 
                 if (clicked_inventory == top_inventory){
-                    boolean slot_is_storage = "storage".equals(g_inventory.present_item_types.get(clicked_slot));
+                    boolean is_slot_type = get_slot_type_handler(g_inventory.present_item_types.get(clicked_slot)) != null;
                     boolean has_gui_item = container_data.containsKey(NKEY.gui_item);
-                    if (slot_is_storage && !has_gui_item) {
+                    if (is_slot_type && !has_gui_item) {
+                        ItemStack incoming = get_incoming_item(player, event);
+                        if (incoming != null && !incoming.getType().isAir() && !can_place(player, g_inventory, clicked_slot, incoming)) {
+                            event.setCancelled(true);
+                        }
                     } else if (!Boolean.FALSE.equals(container_data.get(NKEY.should_cancel))) {
                         event.setCancelled(true);
                     }
@@ -2078,5 +2166,136 @@ public class MANAGER_GUI implements Listener {
 
     public HANDLER_Gui_Click get_click_type_handler(String type) {
         return CLICK_TYPE_HANDLERS.get(type.toLowerCase(Locale.ROOT));
+    }
+
+    public interface HANDLER_Gui_Slot {
+        boolean can_accept(Player player, GUI_Inventory g_inventory, int slot, ItemStack item);
+
+        default void on_change(Player player, GUI_Inventory g_inventory, int slot, ItemStack item) {}
+    }
+    public final Map<String, HANDLER_Gui_Slot> SLOT_TYPE_HANDLERS = new HashMap<>();
+    public final Set<String> KEEPING_SLOT_TYPES = new HashSet<>();
+
+    public void register_slot_type(String type, HANDLER_Gui_Slot handler, boolean keeps_items) {
+        String formatted = type.toLowerCase(Locale.ROOT);
+        SLOT_TYPE_HANDLERS.put(formatted, handler);
+        if (keeps_items) KEEPING_SLOT_TYPES.add(formatted);
+        else KEEPING_SLOT_TYPES.remove(formatted);
+
+        if (get_item_type_handler(formatted) != null) return;
+        register_item_type(formatted, (player, group_id, page_id, data, extra_data, placed, slots_size, inventory, g_inventory, global_holder, item_holder) -> {
+            int gui_index = placed - data.start_index;
+            if (gui_index < 0 || gui_index >= data.slots.size()) return false;
+            int slot = data.slots.get(gui_index);
+
+            if (is_gui_item(inventory.getItem(slot))) inventory.setItem(slot, null);
+            g_inventory.cache_item(slot, group_id, page_id, data, item_holder);
+            return true;
+        }, true);
+    }
+    public HANDLER_Gui_Slot get_slot_type_handler(String type) {
+        return type == null ? null : SLOT_TYPE_HANDLERS.get(type.toLowerCase(Locale.ROOT));
+    }
+
+    public boolean has_slot_types(GUI_Inventory g_inventory) {
+        return g_inventory.present_item_types.values().stream().anyMatch(type -> get_slot_type_handler(type) != null);
+    }
+
+    public boolean is_gui_item(ItemStack item) {
+        return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(NKEY.gui_item);
+    }
+
+    public boolean can_place(Player player, GUI_Inventory g_inventory, int slot, ItemStack item) {
+        HANDLER_Gui_Slot handler = get_slot_type_handler(g_inventory.present_item_types.get(slot));
+        if (handler == null || is_gui_item(g_inventory.getInventory().getItem(slot))) return false;
+        return handler.can_accept(player, g_inventory, slot, item);
+    }
+
+    public void notify_change(Player player, GUI_Inventory g_inventory, int slot, ItemStack item) {
+        HANDLER_Gui_Slot handler = get_slot_type_handler(g_inventory.present_item_types.get(slot));
+        if (handler == null) return;
+        try {
+            handler.on_change(player, g_inventory, slot, item);
+        } catch (Throwable t) {
+            utils.error_message("<white>Error in GUI slot type at slot <yellow>" + slot, t);
+        }
+    }
+
+    public void sync_slots(Player player, GUI_Inventory g_inventory) {
+        m_storage.sync_gui(g_inventory);
+
+        for (Map.Entry<Integer, String> entry : new ArrayList<>(g_inventory.present_item_types.entrySet())) {
+            if (get_slot_type_handler(entry.getValue()) == null) continue;
+            int slot = entry.getKey();
+
+            ItemStack current = g_inventory.getInventory().getItem(slot);
+            if (is_gui_item(current)) continue;
+            if (current != null && current.getType().isAir()) current = null;
+            if (Objects.equals(current, g_inventory.slot_snapshot.get(slot))) continue;
+
+            g_inventory.slot_snapshot.put(slot, current == null ? null : current.clone());
+            notify_change(player, g_inventory, slot, current);
+        }
+    }
+
+    public void release_slots(Player player, GUI_Inventory g_inventory, String group_id) {
+        for (Map.Entry<Integer, String> entry : new ArrayList<>(g_inventory.present_item_types.entrySet())) {
+            if (get_slot_type_handler(entry.getValue()) == null) continue;
+            if (KEEPING_SLOT_TYPES.contains(entry.getValue())) continue;
+            int slot = entry.getKey();
+            if (group_id != null && !group_id.equals(g_inventory.present_groups.get(slot))) continue;
+
+            ItemStack item = g_inventory.getInventory().getItem(slot);
+            if (item != null && !item.getType().isAir() && !is_gui_item(item)) {
+                g_inventory.getInventory().setItem(slot, null);
+                if (player.isDead()) {
+                    player.getWorld().dropItemNaturally(player.getLocation(), item);
+                } else {
+                    player.getInventory().addItem(item).values().forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));
+                }
+                notify_change(player, g_inventory, slot, null);
+            }
+
+            g_inventory.slot_snapshot.remove(slot);
+            if (group_id != null) g_inventory.present_item_types.remove(slot);
+        }
+    }
+
+    public void release_all_slots() {
+        open_guis.forEach((player, g_inventory) -> {
+            if (player.getOpenInventory().getTopInventory().getHolder() == g_inventory) release_slots(player, g_inventory, null);
+        });
+    }
+
+    public int move_into_slots(Player player, GUI_Inventory g_inventory, ItemStack item) {
+        Inventory inventory = g_inventory.getInventory();
+        int left = item.getAmount();
+
+        for (int pass = 0; pass < 2; pass++) {
+            for (int slot = 0; slot < inventory.getSize() && left > 0; slot++) {
+                if (!can_place(player, g_inventory, slot, item)) continue;
+
+                ItemStack current = inventory.getItem(slot);
+                boolean empty = current == null || current.getType().isAir();
+                if (pass == 0 && (empty || !current.isSimilar(item))) continue;
+                if (pass == 1 && !empty) continue;
+
+                int current_amount = empty ? 0 : current.getAmount();
+                int added = Math.min(item.getMaxStackSize() - current_amount, left);
+                if (added <= 0) continue;
+
+                ItemStack result = item.clone();
+                result.setAmount(current_amount + added);
+                inventory.setItem(slot, result);
+                left -= added;
+            }
+        }
+        return left;
+    }
+
+    public ItemStack get_incoming_item(Player player, InventoryClickEvent event) {
+        if (event.getClick() == ClickType.NUMBER_KEY) return player.getInventory().getItem(event.getHotbarButton());
+        if (event.getClick() == ClickType.SWAP_OFFHAND) return player.getInventory().getItemInOffHand();
+        return event.getCursor();
     }
 }

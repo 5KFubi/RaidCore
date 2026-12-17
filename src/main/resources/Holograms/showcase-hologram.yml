@@ -1,0 +1,44 @@
+hologram:
+  type: "display" # display / stand | Default type of every line (each line can override it)
+  refresh-rate: 4 # Ticks | How often the text and position are updated
+  view-range: 48 # Blocks | Players inside this range see the hologram
+  condition: "" # Optional | Only players passing this condition see the hologram
+  offset:
+    x: 0.0
+    y: 2.0
+    z: 0.0
+  lines:
+    1:
+      text: "<gold><b>Showcase"
+      global-render: true # true = one shared entity | false = one entity per player (placeholders resolve per player)
+      display:
+        billboard: "CENTER" # CENTER / FIXED / HORIZONTAL / VERTICAL
+        shadow: true
+      hitbox: # Only used when the line or hologram has actions
+        width: 1.5 # Blocks
+        height: 0.3 # Blocks
+        offset: # Added to the line position (stand lines are already raised by 0.35)
+          x: 0.0
+          y: 0.0
+          z: 0.0
+      actions: # LEFT_CLICK / RIGHT_CLICK / SNEAK_ / SPRINT_ variants | Same format as item actions | Put under "hologram:" to apply to all lines
+        RIGHT_CLICK:
+          - "[message] <green>You right clicked!"
+        LEFT_CLICK:
+          conditions:
+            if:
+              cooldown: 40 # Ticks
+              then:
+                - "[message] <yellow>You left clicked!"
+    2:
+      text: "<gray>Hello <white>%player-name%"
+      spacing: 0.3 # Blocks | Gap between this line and the line above it
+      global-render: false
+      display:
+        background: "transparent" # default / transparent / #RRGGBB / #AARRGGBB
+    3:
+      text: "<dark_gray>stand line"
+      type: "stand"
+      spacing: 0.3
+      stand:
+        small: true

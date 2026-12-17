@@ -129,14 +129,7 @@ groups:
                 - "[MESSAGE] <dark_gray>[<red><b>ITEM ACTION</b><dark_gray>] <red>Failed `left click` chance!"
             cancel-event:
               - "*" # Cancel the event no matter the source it came from (block_dig, attack, etc.), use `*` for any
-            price: # The cost to execute - charged if the conditions are met
-              money:
-                amount: 100.0
-              item:
-                currencies:
-                  1:
-                    currency: "Items/Currency/scrap.yml"
-                    amount: 1
+            transaction: "Transactions/showcase-transaction.yml" # Optional | Charged when the conditions match and it isn't on cooldown | If it fails, the actions below don't run
             conditions: # Conditions & actions, don't use "if:" to skip the condition check entirely (always run)
               if:
                 condition: "true"

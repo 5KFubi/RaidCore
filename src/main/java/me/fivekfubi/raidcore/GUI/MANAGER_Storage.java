@@ -101,6 +101,16 @@ public class MANAGER_Storage {
         return false;
     }
 
+    public boolean is_input_slot(GUI_Inventory g, int slot) {
+        if (!"storage".equals(g.present_item_types.get(slot))) return false;
+        HOLDER h = g.present_holder_data.get(slot);
+        if (h == null) return false;
+        if (!(h.get_data().get(NKEY.storage_uid.getKey()) instanceof String uid) || !storage_cache.containsKey(uid)) return false;
+        if (!(h.get_data().get(NKEY.storage_index.getKey()) instanceof Integer index) || index < 0) return false;
+        if (Boolean.TRUE.equals(h.get_data().get(NKEY.storage_locked.getKey()))) return false;
+        return g.storage_snapshot.containsKey(slot);
+    }
+
     // Call before a click/drag that touches storage. false = cancel the event.
     public boolean allow(UUID player_id, GUI_Inventory g) {
         int now = Bukkit.getCurrentTick();
@@ -340,7 +350,7 @@ public class MANAGER_Storage {
 
         for (Player p : viewing) {
             GUI_Inventory g = m_gui.open_guis.get(p);
-            if (g != null) g.first_time.replaceAll((group, value) -> true);
+            if (g != null) g.first_time.replaceAll((group, val) -> true);
         }
     }
 

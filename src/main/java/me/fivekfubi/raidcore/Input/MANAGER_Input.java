@@ -2,6 +2,7 @@ package me.fivekfubi.raidcore.Input;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
 import me.fivekfubi.raidcore.Config.Data.DATA_Config;
+import me.fivekfubi.raidcore.Dialogue.Data.DATA_Dialogue;
 import me.fivekfubi.raidcore.Input.Data.REQUEST_Input;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -9,6 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,7 @@ public class MANAGER_Input implements Listener {
     public static final String VALUE_KEY   = "value";  // key of the submitted value
 
     public final Map<UUID, Consumer<Map<String, Object>>> pending = new ConcurrentHashMap<>();
+    public final Map<UUID, DATA_Dialogue> pending_dialogues = new ConcurrentHashMap<>();
 
     public String default_title    = null;
     public String default_subtitle = null;
@@ -73,21 +76,34 @@ public class MANAGER_Input implements Listener {
                 req.holder
         );
 
+        pending_dialogues.remove(player.getUniqueId());
         pending.put(player.getUniqueId(), req.callback);
         m_message.send_message(req.plugin_name, req.message_path, player, req.holder);
     }
 
     private void request_dialogue(REQUEST_Input req) {
-        pending.put(req.player.getUniqueId(), req.callback);
+        DATA_Dialogue data = m_dialogue_loader.get_dialogue_data(req.plugin_name, req.dialogue_path);
+        if (data != null) {
+            pending.put(req.player.getUniqueId(), req.callback);
+            pending_dialogues.put(req.player.getUniqueId(), data);
+        }
         m_dialogue.open(req.plugin_name, req.player, req.dialogue_path, req.prefill, req.holder);
     }
 
     public void cancel(Player player) {
         pending.remove(player.getUniqueId());
+        pending_dialogues.remove(player.getUniqueId());
         player.clearTitle();
     }
 
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        pending.remove(event.getPlayer().getUniqueId());
+        pending_dialogues.remove(event.getPlayer().getUniqueId());
+    }
+
     public void submit(Player player, Map<String, Object> values) {
+        pending_dialogues.remove(player.getUniqueId());
         Consumer<Map<String, Object>> callback = pending.remove(player.getUniqueId());
         if (callback == null) return;
 
@@ -101,6 +117,11 @@ public class MANAGER_Input implements Listener {
         Player player = event.getPlayer();
         Consumer<Map<String, Object>> callback = pending.get(player.getUniqueId());
         if (callback == null) return;
+
+        if (pending_dialogues.remove(player.getUniqueId()) != null) {
+            pending.remove(player.getUniqueId());
+            return;
+        }
 
         event.setCancelled(true);
         String input = m_placeholder.to_string(event.message());

@@ -35,10 +35,6 @@ public class MANAGER_Key {
     public NamespacedKey target_name            = generate( "target_name"            );
     public NamespacedKey target_uuid            = generate( "target_uuid"            );
 
-    public NamespacedKey eco_price              = generate( "eco_price"              );
-    public NamespacedKey price_money            = generate( "price_money"            );
-    public NamespacedKey price_items            = generate( "price_items"            );
-
     public NamespacedKey gui_item               = generate( "gui_item"               );
     public NamespacedKey should_cancel          = generate( "should_cancel"          );
     public NamespacedKey gui_item_id            = generate( "gui_item_id"            );
