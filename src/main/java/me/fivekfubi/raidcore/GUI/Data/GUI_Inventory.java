@@ -12,9 +12,11 @@ import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 import static me.fivekfubi.raidcore.RaidCore.NKEY;
 
@@ -34,6 +36,7 @@ public class GUI_Inventory implements InventoryHolder {
     public final Map<String, Integer> present_group_pages = new HashMap<>();
     public final Map<Integer, HOLDER> present_holder_data = new HashMap<>();
     public final Map<String, Boolean> first_time = new HashMap<>();
+    public final Set<String> hidden_conditions = new HashSet<>();
     public Map<String, Boolean> any_item_handled_this_page = new HashMap<>();
     public final Map<Integer, ItemStack> storage_snapshot = new HashMap<>();
     public final Map<Integer, ItemStack> slot_snapshot = new HashMap<>();

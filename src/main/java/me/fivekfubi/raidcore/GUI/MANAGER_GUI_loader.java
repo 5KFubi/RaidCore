@@ -7,6 +7,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -80,6 +81,8 @@ public class MANAGER_GUI_loader {
                 utils.error_message("<red>Path: <yellow>" + path_string + "<white> | Failed to load GUI file: config is null.", null);
                 continue;
             }
+            if (config.getBoolean("template")) continue;
+            config = resolve_extends(plugin_name, config_data, new HashSet<>());
 
             ConfigurationSection gui_section = config.getConfigurationSection("gui");
             if (gui_section == null) {
@@ -144,6 +147,11 @@ public class MANAGER_GUI_loader {
             gData.refresh_rate       = refresh_rate;
             gData.inactivity_timer   = inactivity_timer;
             gData.inactivity_message = inactivity_message;
+
+            ConfigurationSection gui_actions_section = config.getConfigurationSection("actions");
+            if (gui_actions_section != null) {
+                gData.action_data = m_item.get_action_data(CORE_NAME, gui_actions_section, path_string);
+            }
 
             // -------------------------------------------------------------------------------------------------------------------
             // EMPTY SLOT ITEM
@@ -288,6 +296,11 @@ public class MANAGER_GUI_loader {
                     }
                     gGroup.group_settings = group_settings;
 
+                    ConfigurationSection group_actions_section = is_paged ? group_section.getConfigurationSection("actions") : null;
+                    if (group_actions_section != null) {
+                        gGroup.action_data = m_item.get_action_data(CORE_NAME, group_actions_section, path_string);
+                    }
+
                     int page_number = 1;
                     if (is_paged){
                         for (String page_key : group_section.getKeys(false)){
@@ -398,6 +411,46 @@ public class MANAGER_GUI_loader {
             g_map.put(path_string, gData);
         }
         guis.put(plugin_name, g_map);
+    }
+
+    public FileConfiguration resolve_extends(String plugin_name, DATA_Config config_data, Set<String> chain) {
+        FileConfiguration config = config_data.config;
+        String path_string = config_data.string_path();
+
+        String extends_path = config.getString("extends");
+        if (extends_path == null || extends_path.isEmpty()) return config;
+
+        if (!extends_path.startsWith("GUIs/")) {
+            extends_path = "GUIs/" + extends_path;
+        }
+        if (!chain.add(path_string)) {
+            utils.error_message("<red>Path: <yellow>" + path_string + "<white> | Circular 'extends' at <yellow>" + extends_path, null);
+            return config;
+        }
+
+        DATA_Config base_data = m_config.get_config_data(plugin_name, new ArrayList<>(Arrays.asList(extends_path.split("/"))));
+        if (base_data == null || base_data.config == null) {
+            utils.error_message("<red>Path: <yellow>" + path_string + "<white> | 'extends' file not found: <yellow>" + extends_path, null);
+            return config;
+        }
+
+        YamlConfiguration merged = new YamlConfiguration();
+        merge_config(merged, resolve_extends(plugin_name, base_data, chain));
+
+        for (String group_id : config.getStringList("remove-groups")) {
+            merged.set("groups." + group_id, null);
+        }
+
+        merge_config(merged, config);
+        return merged;
+    }
+
+    public void merge_config(YamlConfiguration target, ConfigurationSection source) {
+        for (String key : source.getKeys(true)) {
+            if (key.equals("extends") || key.equals("template") || key.equals("remove-groups")) continue;
+            if (source.isConfigurationSection(key)) continue;
+            target.set(key, source.get(key));
+        }
     }
 
     public GUI_Item section_to_gui_item(String plugin_name, ConfigurationSection section, String path_string, String group_id, int page_number, String item_id, String variant, String variation_id) {

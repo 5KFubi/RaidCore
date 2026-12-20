@@ -1,5 +1,6 @@
 package me.fivekfubi.raidcore.GUI.Data;
 
+import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action;
 import net.kyori.adventure.sound.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -23,6 +24,7 @@ public class DATA_GUI {
     public Sound sound_gui_switch = null;
     public ItemStack empty_slot_item = null;
     public Map<String, GUI_Group> item_groups = null;
+    public DATA_Action action_data = null;
 
     public void play_open_sound(Player player){
         if (player != null && sound_gui_open != null) {

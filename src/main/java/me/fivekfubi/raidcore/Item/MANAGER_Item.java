@@ -570,6 +570,7 @@ public class MANAGER_Item {
             data.durability_cost = if_section.getInt        ("durability-cost", 0);
             data.cooldown        = if_section.getLong       ("cooldown", 0L);
             data.then            = if_section.getStringList ("then");
+            data.variation       = if_section.getString     ("variation", null);
 
             ConfigurationSection on_cooldown_section = if_section.getConfigurationSection("on-cooldown");
             if (on_cooldown_section != null){
@@ -591,6 +592,7 @@ public class MANAGER_Item {
             data.durability_cost = section.getInt        ("durability-cost", 0);
             data.cooldown        = section.getLong       ("cooldown", 0L);
             data.then            = section.getStringList ("then");
+            data.variation       = section.getString     ("variation", null);
 
             ConfigurationSection on_cooldown_section = section.getConfigurationSection("on-cooldown");
             if (on_cooldown_section != null){

@@ -32,6 +32,77 @@ empty-slots:
   model-data: 0 # Item's custom model data
   name: "" # Display name
 
+# extends: "GUIs/showcase-base.yml" # Optional | Inherit another GUI file and only write what differs | Sections merge field by field, lists and values are replaced
+# remove-groups: [ "group-id" ] # Optional | Remove groups inherited from the base file
+# template: true # Optional | Put this in a base file so it isn't registered as a GUI
+actions: # Optional | GUI events | Same format as the item actions | Group `actions` go next to `settings`, item `actions` go next to `slots`
+  event:
+    OPEN: # Event type | Runs before the GUI opens | `cancel-event` = the GUI doesn't open
+      showcase-open-blocked: # ID (can be anything)
+        settings:
+          cancel-event:
+            - "*" # Cancel the event | On OPEN the GUI doesn't open, on REFRESH it closes (GUI), or hides the group / item | Use `*` for any
+        conditions: # Conditions & actions, don't use "if:" to skip the condition check entirely (always run)
+          if:
+            condition: "%player-name% == 'Showcase'" # Change this to block the GUI for the players you want
+            self-use: true # Use on self or on another target (if applicable)
+            cooldown: 100 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+            then:
+              - "[MESSAGE] <dark_gray>[<red><b>GUI ACTION</b><dark_gray>] <red>This GUI is blocked for you!"
+              - "[SPECIAL] gui-open GUIs/showcase-storage.yml"
+            on-cooldown:
+              self-use: true # Use on self or on another target (if applicable)
+              cooldown: 10 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+              then:
+                - "[MESSAGE] <dark_gray>[<red><b>GUI ACTION</b><dark_gray>] <red>Cooldown for `open`!"
+      showcase-open-action-1: # ID (can be anything)
+        # transaction: "Transactions/showcase-transaction.yml" # Optional | Charged when the conditions match and it isn't on cooldown | If it fails, the actions below don't run
+        conditions:
+          if:
+            condition: "%player-name% == 'Notch'"
+            self-use: true # Use on self or on another target (if applicable)
+            cooldown: 100 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+            then:
+              - "[MESSAGE] <dark_gray>[<red><b>GUI ACTION</b><dark_gray>] <gray>Welcome Notch!"
+            on-cooldown:
+              self-use: true # Use on self or on another target (if applicable)
+              cooldown: 10 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+              then:
+                - "[MESSAGE] <dark_gray>[<red><b>GUI ACTION</b><dark_gray>] <red>Cooldown for `open` (Notch)!"
+            else-if:
+              condition: "%player-name% == 'jeb_'"
+              self-use: true # Use on self or on another target (if applicable)
+              cooldown: 100 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+              then:
+                - "[MESSAGE] <dark_gray>[<red><b>GUI ACTION</b><dark_gray>] <gray>Welcome jeb_!"
+              on-cooldown:
+                self-use: true # Use on self or on another target (if applicable)
+                cooldown: 10 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+                then:
+                  - "[MESSAGE] <dark_gray>[<red><b>GUI ACTION</b><dark_gray>] <red>Cooldown for `open` (jeb_)!"
+              else:
+                self-use: true # Use on self or on another target (if applicable)
+                cooldown: 100 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+                then:
+                  - "[MESSAGE] <dark_gray>[<red><b>GUI ACTION</b><dark_gray>] <gray>Welcome!"
+                on-cooldown:
+                  self-use: true # Use on self or on another target (if applicable)
+                  cooldown: 10 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+                  then:
+                    - "[MESSAGE] <dark_gray>[<red><b>GUI ACTION</b><dark_gray>] <red>Cooldown for `open` (everyone else)!"
+    REFRESH: # Event type | Runs on every refresh (`gui.refresh-rate`) | `cancel-event` = the GUI closes
+      showcase-refresh-close: # ID (can be anything)
+        settings:
+          cancel-event:
+            - "*" # Cancel the event | Use `*` for any
+        conditions:
+          if:
+            condition: "%player-name% == 'Showcase'" # Change this to close the GUI for the players you want
+            self-use: true # Use on self or on another target (if applicable)
+            cooldown: 100 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+            then:
+              - "[MESSAGE] <dark_gray>[<red><b>GUI ACTION</b><dark_gray>] <red>This GUI was closed!"
+
 
 groups:
   showcase-group-1: # Group ID
@@ -44,6 +115,24 @@ groups:
         interact:
           stop: true # Stop switching when interacted with
           timer: 40 # Ticks | Stop for X amount of ticks, then resume | Set to 0 to stop indefinitely
+    actions: # Optional | Group events | Same format as the item actions | Only for groups with pages, a group without pages uses the item `actions`
+      event:
+        REFRESH: # Event type | Runs on every refresh | `cancel-event` = the whole group is hidden
+          showcase-group-hide: # ID (can be anything)
+            settings:
+              cancel-event:
+                - "*" # Cancel the event | Use `*` for any
+            conditions:
+              if:
+                condition: "%player-name% == 'Showcase'" # Change this to hide the group for the players you want
+          showcase-group-action-1: # ID (can be anything)
+            conditions:
+              if:
+                condition: "true"
+                self-use: true # Use on self or on another target (if applicable)
+                cooldown: 600 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+                then:
+                  - "[MESSAGE] <dark_gray>[<red><b>GROUP ACTION</b><dark_gray>] <gray>Group refresh!"
     1: # Page number
       showcase-id: # Item ID
         item-type: "NONE"
@@ -102,6 +191,40 @@ groups:
             - "[MESSAGE] showcase-group-1 2" # <SOUND NAME> <VOLUME> <PITCH>
           RIGHT_CLICK:
             - "[MESSAGE] showcase-group-1 2" # <SOUND NAME> <VOLUME> <PITCH>
+
+  showcase-conditional-item:
+    item-type: "NONE"
+    slots: [ "8" ] # Change if this slot is already used
+    material: "LIME_DYE"
+    name: "<green>Allowed"
+    variations:
+      vip:
+        material: "GOLD_INGOT"
+        name: "<gold>VIP"
+      denied:
+        material: "RED_DYE"
+        name: "<red>Not allowed"
+    actions:
+      event:
+        REFRESH: # Event type | Runs on every refresh | `cancel-event` = the item is hidden
+          showcase-refresh-hide: # ID (can be anything)
+            settings:
+              cancel-event:
+                - "*" # Cancel the event | Use `*` for any
+            conditions:
+              if:
+                condition: "%player-name% == 'Showcase'" # Change this to hide the item for the players you want
+          showcase-refresh-style: # ID (can be anything)
+            conditions:
+              if:
+                condition: "%player-name% == 'Notch'"
+                variation: "vip" # Optional | Render this variation instead of the item
+                self-use: true # Use on self or on another target (if applicable)
+                cooldown: 600 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
+                then:
+                  - "[MESSAGE] <dark_gray>[<red><b>ITEM ACTION</b><dark_gray>] <gray>Hello Notch!"
+              else:
+                variation: "denied" # Optional | Render this variation instead of the item
 
   showcase-item:
     item-type: "NONE"

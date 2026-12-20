@@ -9,6 +9,7 @@ public class DATA_Action_Condition implements Cloneable{
     public boolean self_use;
     public int durability_cost;
     public long cooldown;
+    public String variation = null;
     public List<String> then;
 
     public DATA_Action_Condition else_branch;
@@ -36,6 +37,7 @@ public class DATA_Action_Condition implements Cloneable{
             copy.self_use = this.self_use;
             copy.durability_cost = this.durability_cost;
             copy.cooldown = this.cooldown;
+            copy.variation = this.variation;
 
             return copy;
         } catch (CloneNotSupportedException e) {

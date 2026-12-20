@@ -1355,6 +1355,8 @@ public class MANAGER_GUI implements Listener {
         holder.set(NKEY.player.getKey(), player);
         Inventory inventory = g_inventory.getInventory();
 
+        if (run_gui_event(player, g_inventory, "OPEN", g_data.action_data, holder, new HashMap<>()).cancelled()) return;
+
         long refresh_rate = g_data.refresh_rate;
         long inactivity_timer = g_data.inactivity_timer;
         List<String> inactivity_message = g_data.inactivity_message;
@@ -1453,9 +1455,25 @@ public class MANAGER_GUI implements Listener {
                         // ---------------------------------------------------------------------------------------------
                         // ---------------------------------------------------------------------------------------------
 
+                        Map<String, Boolean> condition_memo = new HashMap<>();
+
+                        if (run_gui_event(player, g_inventory, "REFRESH", g_data.action_data, holder, condition_memo).cancelled()) {
+                            if (player.getOpenInventory().getTopInventory().equals(inventory)) {
+                                player.closeInventory();
+                            }
+                            cancel();
+                            return;
+                        }
+
                         for (String group_id : groups.keySet()){
                             GUI_Group g_group = groups.get(group_id);
                             GUI_Group_settings group_settings = g_group.group_settings;
+
+                            GUI_Event_result group_result = run_gui_event(player, g_inventory, "REFRESH", g_group.action_data, holder, condition_memo);
+                            if (group_result.cancelled()) {
+                                hide_group(player, g_inventory, group_id, g_group, empty_stack);
+                                continue;
+                            }
 
                             Map<Integer, GUI_Page> pages = g_group.pages;
                             int requested_page = player_pages.getOrDefault(group_id, 1);
@@ -1515,6 +1533,19 @@ public class MANAGER_GUI implements Listener {
                                 GUI_Item data = items.get(item_id);
 
                                 if (data == null) continue;
+
+                                String item_key = "item|" + group_id + "|" + page_id + "|" + item_id;
+                                GUI_Event_result item_result = run_gui_event(player, g_inventory, "REFRESH", data.action_data, holder, condition_memo);
+                                if (item_result.cancelled()) {
+                                    hide_item(player, g_inventory, group_id, item_key, data, empty_stack);
+                                    continue;
+                                }
+                                if (g_inventory.hidden_conditions.remove(item_key)) {
+                                    g_inventory.first_time.put(group_id, true);
+                                }
+                                String item_variation = item_result.variation() != null ? item_result.variation() : group_result.variation();
+                                GUI_Item variation_data = item_variation != null ? data.variations.get(item_variation) : null;
+
                                 int placed = 0;
 
                                 // ITEM TYPE ----------------------------------------------
@@ -1529,11 +1560,11 @@ public class MANAGER_GUI implements Listener {
                                 boolean gradual_model_data = data.gradual_model_data;
                                 boolean gradual_amount = data.gradual_amount;
 
-                                ItemStack original = data.item;
-                                int amount = data.amount;
-                                int model_data = data.model_data;
-                                String name = data.name;
-                                List<String> lore = data.lore;
+                                ItemStack original = variation_data != null ? variation_data.item : data.item;
+                                int amount = variation_data != null && variation_data.amount > 0 ? variation_data.amount : data.amount;
+                                int model_data = variation_data != null && variation_data.model_data > 0 ? variation_data.model_data : data.model_data;
+                                String name = variation_data != null && variation_data.name != null && !variation_data.name.isEmpty() ? variation_data.name : data.name;
+                                List<String> lore = variation_data != null && variation_data.lore != null && !variation_data.lore.isEmpty() ? variation_data.lore : data.lore;
 
                                 Boolean first_time = g_inventory.first_time.get(group_id);
                                 if (first_time == null) first_time = true;
@@ -1637,6 +1668,102 @@ public class MANAGER_GUI implements Listener {
 
         player.openInventory(inventory);
     }
+    public record GUI_Event_result(boolean cancelled, String variation) {}
+    public final GUI_Event_result EMPTY_EVENT_RESULT = new GUI_Event_result(false, null);
+
+    public GUI_Event_result run_gui_event(Player player, GUI_Inventory g_inventory, String action_string, DATA_Action actions, HOLDER holder, Map<String, Boolean> condition_memo) {
+        if (actions == null) return EMPTY_EVENT_RESULT;
+
+        List<DATA_Action_State> states = actions.action_event.get(action_string);
+        if (states == null) return EMPTY_EVENT_RESULT;
+
+        String plugin_name = g_inventory.plugin_name;
+        UUID player_uuid = player.getUniqueId();
+        boolean cancelled = false;
+        String variation = null;
+
+        for (DATA_Action_State state : states) {
+            DATA_Action_Condition resolved = utils.resolve_condition(state.conditions, holder, condition_memo);
+            if (resolved == null) continue;
+
+            if (state.cancel_events != null
+                    && (state.cancel_events.contains("*") || state.cancel_events.contains(action_string))) {
+                cancelled = true;
+            }
+            if (resolved.variation != null) variation = resolved.variation;
+
+            // [COOLDOWN] ----------------------------------------------------------------------------------------------
+            boolean on_cooldown = m_cooldown.on_cooldown(plugin_name, player_uuid, resolved);
+            if (on_cooldown) {
+                DATA_Action_Condition cooldown_branch = resolved.cooldown_branch;
+                if (cooldown_branch == null) continue;
+
+                // [COOLDOWN] ----------------------------------------------------------------------------------------------
+                boolean cd_on_cooldown = m_cooldown.on_cooldown(plugin_name, player_uuid, cooldown_branch);
+                if (cd_on_cooldown){
+                    continue;
+                }
+                m_cooldown.add_cooldown(plugin_name, player_uuid, cooldown_branch, cooldown_branch.cooldown);
+
+                m_executable.execute(
+                        plugin_name,
+                        player,
+                        cooldown_branch.self_use,
+                        action_string,
+                        null,
+                        null,
+                        cooldown_branch.then,
+                        holder
+                );
+                continue;
+            }
+            if (!m_transaction.charge(plugin_name, player, state.transaction, holder)) continue;
+            //
+            m_cooldown.add_cooldown(plugin_name, player_uuid, resolved, resolved.cooldown);
+
+            m_executable.execute(
+                    plugin_name,
+                    player,
+                    resolved.self_use,
+                    action_string,
+                    null,
+                    null,
+                    resolved.then,
+                    holder
+            );
+        }
+        return new GUI_Event_result(cancelled, variation);
+    }
+
+    public void clear_slots(GUI_Inventory g_inventory, GUI_Item data, ItemStack empty_stack) {
+        for (int slot : data.slots) {
+            g_inventory.placed_items.remove(slot);
+            g_inventory.present_item_types.remove(slot);
+            g_inventory.present_groups.remove(slot);
+            g_inventory.present_holder_data.remove(slot);
+            g_inventory.getInventory().setItem(slot, empty_stack);
+        }
+    }
+
+    public void hide_item(Player player, GUI_Inventory g_inventory, String group_id, String state_key, GUI_Item data, ItemStack empty_stack) {
+        if (g_inventory.hidden_conditions.add(state_key)) {
+            release_slots(player, g_inventory, group_id);
+        }
+        clear_slots(g_inventory, data, empty_stack);
+    }
+
+    public void hide_group(Player player, GUI_Inventory g_inventory, String group_id, GUI_Group g_group, ItemStack empty_stack) {
+        if (g_inventory.hidden_conditions.add("group|" + group_id)) {
+            release_slots(player, g_inventory, group_id);
+        }
+        g_inventory.first_time.put(group_id, true);
+        for (GUI_Page page : g_group.pages.values()) {
+            for (GUI_Item data : page.items.values()) {
+                clear_slots(g_inventory, data, empty_stack);
+            }
+        }
+    }
+
     public final Set<Player> going_back = new HashSet<>();
     public void back_gui(Player player) {
         if (player == null) return;
