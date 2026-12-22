@@ -4,6 +4,9 @@ import me.fivekfubi.raidcore.Eval.Data.Formula;
 import me.fivekfubi.raidcore.Eval.Data.Node;
 import me.fivekfubi.raidcore.Eval.Data.Resolver;
 
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -105,6 +108,15 @@ public class MANAGER_Eval {
 
         Parser(String s) { this.s = s; }
 
+        Player find_player(String value) {
+            if (value == null) return null;
+            try {
+                return Bukkit.getPlayer(UUID.fromString(value));
+            } catch (IllegalArgumentException ignored) {
+                return Bukkit.getPlayerExact(value);
+            }
+        }
+
         Node parse() {
             Node node = or();
             skip();
@@ -155,6 +167,24 @@ public class MANAGER_Eval {
         Node condition() {
             boolean is_placeholder = peek('%');
             Operand left = operand();
+
+            if (eat(".has-permission(")) {
+                if (!is_placeholder) throw error(".has-permission only works on %placeholders%");
+                List<String> nodes = new ArrayList<>();
+                do {
+                    nodes.add(quoted());
+                } while (eat("|"));
+                expect(")");
+
+                return res -> {
+                    for (String value : left.values(res)) {
+                        Player player = find_player(value);
+                        if (player == null) continue;
+                        for (String node : nodes) if (player.hasPermission(node)) return true;
+                    }
+                    return false;
+                };
+            }
 
             if (eat(".contains(")) {
                 if (!is_placeholder) throw error(".contains only works on %placeholders%");

@@ -39,6 +39,7 @@ public class DATA_Item {
     public Set<String> attribute_types = new HashSet<>();
     public DATA_Attribute attribute_data = new DATA_Attribute();
     public DATA_Action action_data = null;
+    public List<String> abilities = new ArrayList<>();
 
     public Map<NamespacedKey, Object> container_data = new HashMap<>();
 

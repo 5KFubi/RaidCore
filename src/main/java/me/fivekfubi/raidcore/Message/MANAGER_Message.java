@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static me.fivekfubi.raidcore.RaidCore.*;
 
@@ -55,12 +56,14 @@ public class MANAGER_Message {
         if (message == null) return;
         if (holder_data == null) holder_data = new HOLDER();
         holder_data.set(NKEY.message_plugin.getKey(), plugin_name);
+        last_actionbars.put(player.getUniqueId(), System.currentTimeMillis());
         player.sendActionBar(m_placeholder.replace_placeholders_component(message, holder_data));
     }
     public void send_actionbar(Player player, String text, HOLDER holder_data){
         if (player == null) return;
         if (text == null) return;
         if (holder_data == null) holder_data = new HOLDER();
+        last_actionbars.put(player.getUniqueId(), System.currentTimeMillis());
         player.sendActionBar(m_placeholder.replace_placeholders_component(text, holder_data));
     }
     public void load_messages(JavaPlugin plugin){
@@ -133,6 +136,13 @@ public class MANAGER_Message {
     public static final long ACTIONBAR_REFRESH = 20;
     public final Map<UUID, Map<String, DATA_Bossbar_active>> active_bossbars = new HashMap<>();
     public final Map<UUID, BukkitTask> active_actionbars = new HashMap<>();
+    public final Map<UUID, Long> last_actionbars = new ConcurrentHashMap<>();
+
+    public boolean has_actionbar(UUID uuid, long ticks){
+        if (active_actionbars.containsKey(uuid)) return true;
+        Long last = last_actionbars.get(uuid);
+        return last != null && System.currentTimeMillis() - last < ticks * 50;
+    }
 
     public void send_actionbar_timed(Player player, String text, long duration, long refresh, HOLDER holder){
         if (player == null) return;
@@ -247,6 +257,7 @@ public class MANAGER_Message {
         remove_bossbars(uuid);
         BukkitTask actionbar = active_actionbars.remove(uuid);
         if (actionbar != null) actionbar.cancel();
+        last_actionbars.remove(uuid);
     }
 
     public BossBar.Color get_bossbar_color(String value){

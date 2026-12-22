@@ -29,9 +29,11 @@ public class MANAGER_Config {
             Map.of(List.of("commands.yml"), true),
             Map.of(List.of("placeholders.yml"), true),
             Map.of(List.of("music.yml"), true),
+            Map.of(List.of("stats.yml"), true),
             Map.of(List.of("Database","music.db"), true),
 
             Map.of(List.of("Items", "showcase-item.yml"), false),
+            Map.of(List.of("Abilities", "showcase-ability.yml"), false),
             Map.of(List.of("Blocks", "showcase-block.yml"), false),
             Map.of(List.of("Pack", "gems","ruby.png"), false),
 

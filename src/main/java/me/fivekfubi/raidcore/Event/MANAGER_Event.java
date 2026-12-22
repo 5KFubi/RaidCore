@@ -6,6 +6,7 @@ import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import io.papermc.paper.event.player.PlayerTradeEvent;
+import me.fivekfubi.raidcore.Ability.Data.DATA_Ability;
 import me.fivekfubi.raidcore.GUI.Data.GUI_Inventory;
 import me.fivekfubi.raidcore.Holder.HOLDER;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action;
@@ -377,7 +378,7 @@ public class MANAGER_Event implements Listener {
     public void onEntityDamage(EntityDamageEvent event) {
         boolean sneak, sprint;
 
-        if (event instanceof EntityDamageByEntityEvent edbe) {
+        if (event instanceof EntityDamageByEntityEvent edbe && !m_stat.is_action_damage(event.getEntity())) {
             Set<String> event_actions = new HashSet<>();
             Set<Entity> event_targets = new HashSet<>();
 
@@ -438,7 +439,7 @@ public class MANAGER_Event implements Listener {
         }
 
         victim_actions.add(TAKE_DAMAGE);
-        if (event.getFinalDamage() >= player.getHealth()){
+        if (event.getFinalDamage() >= player.getHealth() && !(player instanceof Player stat_player && m_stat.has_stats(stat_player))){
             victim_actions.add(DEATH);
         }
         if (sneak){
@@ -592,6 +593,7 @@ public class MANAGER_Event implements Listener {
         move_last_look.remove(uuid);
         last_drop_tick.remove(uuid);
         m_message.clear_player(uuid);
+        m_ability.clear_player(uuid);
         m_hologram.remove_owner(uuid);
 
         Set<String> event_actions = new HashSet<>();
@@ -1359,10 +1361,11 @@ public class MANAGER_Event implements Listener {
         if (plugin_name == null || file_path == null) return false;
 
         DATA_Item item_data = m_item.get_item_data(plugin_name, file_path);
-        if (item_data == null || item_data.action_data == null) return false;
+        if (item_data == null) return false;
 
         for (String action : MOVE_ACTIONS) {
-            if (item_data.action_data.action_event.containsKey(action)) return true;
+            if (item_data.action_data != null && item_data.action_data.action_event.containsKey(action)) return true;
+            if (m_ability.has_event(plugin_name, item_data, action)) return true;
         }
         return false;
     }
@@ -1413,10 +1416,12 @@ public class MANAGER_Event implements Listener {
         if (item_data == null) return was_cancelled;
 
         DATA_Action item_actions = item_data.action_data;
-        if (item_actions == null) return was_cancelled;
+        List<DATA_Ability> item_abilities = m_ability.get_item_abilities(plugin_name, item_data);
+        if (item_actions == null && item_abilities.isEmpty()) return was_cancelled;
 
         for (String action_string : actions) {
-            if (!item_actions.action_event.containsKey(action_string)) continue;
+            boolean has_action = item_actions != null && item_actions.action_event.containsKey(action_string);
+            if (!has_action && !m_ability.has_event(plugin_name, item_data, action_string)) continue;
 
             // [COOLDOWN] ----------------------------------------------------------------------------------------------
             boolean on_clump = m_cooldown.on_cooldown(plugin_name, player_uuid, NKEY.CLUMP_KEY_EVENT + ":" + action_string);
@@ -1425,67 +1430,80 @@ public class MANAGER_Event implements Listener {
             }
             m_cooldown.add_cooldown(plugin_name, player_uuid, NKEY.CLUMP_KEY_EVENT + ":" + action_string, 1);
 
-            for (DATA_Action_State state : item_actions.action_event.get(action_string)){
+            int slot = 0;
+            Map<String, Object> holder_data = new HashMap<>();
+            if (player instanceof Player held_player) {
+                slot = held_player.getInventory().getHeldItemSlot();
+                holder_data.put(NKEY.player.getKey(), held_player);
+            }
+            String slot_name = t_inventory.get_slot_name(slot);
+            holder_data.put(NKEY.item_slot.getKey(), String.valueOf(slot));
+            holder_data.put(NKEY.item_slot_category.getKey(), slot_name);
+            HOLDER holder = new HOLDER(holder_data);
 
-                int slot = 0;
-                Map<String, Object> holder_data = new HashMap<>();
-                if (player instanceof Player held_player) {
-                    slot = held_player.getInventory().getHeldItemSlot();
-                    holder_data.put(NKEY.player.getKey(), held_player);
-                }
-                String slot_name = t_inventory.get_slot_name(slot);
-                holder_data.put(NKEY.item_slot.getKey(), String.valueOf(slot));
-                holder_data.put(NKEY.item_slot_category.getKey(), slot_name);
-                HOLDER holder = new HOLDER(holder_data);
+            if (has_action) {
+                was_cancelled = run_states(plugin_name, player, event_type, action_string, item_actions.action_event.get(action_string), targets, blocks, holder, false, was_cancelled);
+            }
+            for (DATA_Ability ability : item_abilities) {
+                was_cancelled = m_ability.run_event(ability, player, event_type, action_string, targets, blocks, holder, was_cancelled);
+            }
+        }
+        return was_cancelled;
+    }
 
-                DATA_Action_Condition resolved = utils.resolve_condition(state.conditions, holder);
-                if (resolved == null) continue;
+    public boolean run_states(String plugin_name, LivingEntity entity, String event_type, String action, List<DATA_Action_State> states, Set<Entity> targets, Set<Block> blocks, HOLDER base_holder, boolean ability, boolean was_cancelled){
+        UUID uuid = entity.getUniqueId();
 
-                if (state.cancel_events != null
-                        && (state.cancel_events.contains("*") || state.cancel_events.contains(action_string))) {
-                    was_cancelled = true;
-                }
+        for (DATA_Action_State state : states){
+            HOLDER holder = base_holder.clone();
+
+            DATA_Action_Condition resolved = utils.resolve_condition(state.conditions, holder);
+            if (resolved == null) continue;
+
+            if (state.cancel_events != null
+                    && (state.cancel_events.contains("*") || state.cancel_events.contains(action))) {
+                was_cancelled = true;
+            }
+
+            // [COOLDOWN] ----------------------------------------------------------------------------------------------
+            boolean on_cooldown = m_cooldown.on_cooldown(plugin_name, uuid, resolved);
+            if (on_cooldown) {
+                DATA_Action_Condition cooldown_branch = resolved.cooldown_branch;
+                if (cooldown_branch == null) continue;
 
                 // [COOLDOWN] ----------------------------------------------------------------------------------------------
-                boolean on_cooldown = m_cooldown.on_cooldown(plugin_name, player_uuid, resolved);
-                if (on_cooldown) {
-                    DATA_Action_Condition cooldown_branch = resolved.cooldown_branch;
-                    if (cooldown_branch == null) continue;
-
-                    // [COOLDOWN] ----------------------------------------------------------------------------------------------
-                    boolean cd_on_cooldown = m_cooldown.on_cooldown(plugin_name, player_uuid, cooldown_branch);
-                    if (cd_on_cooldown){
-                        continue;
-                    }
-                    m_cooldown.add_cooldown(plugin_name, player_uuid,cooldown_branch, cooldown_branch.cooldown);
-
-                    m_executable.execute(
-                            plugin_name,
-                            player,
-                            cooldown_branch.self_use,
-                            event_type,
-                            targets,
-                            blocks,
-                            cooldown_branch.then,
-                            holder
-                    );
+                boolean cd_on_cooldown = m_cooldown.on_cooldown(plugin_name, uuid, cooldown_branch);
+                if (cd_on_cooldown){
                     continue;
                 }
-                if (!m_transaction.charge(plugin_name, player, state.transaction, holder)) continue;
-                //
-                m_cooldown.add_cooldown(plugin_name, player_uuid, resolved, resolved.cooldown);
+                m_cooldown.add_cooldown(plugin_name, uuid, cooldown_branch, cooldown_branch.cooldown);
 
                 m_executable.execute(
                         plugin_name,
-                        player,
-                        resolved.self_use,
+                        entity,
+                        cooldown_branch.self_use,
                         event_type,
                         targets,
                         blocks,
-                        resolved.then,
+                        cooldown_branch.then,
                         holder
                 );
+                continue;
             }
+            if (!m_transaction.charge(plugin_name, entity, state.transaction, holder)) continue;
+            //
+            m_cooldown.add_cooldown(plugin_name, uuid, resolved, ability ? m_stat.get_cooldown(entity, resolved.cooldown) : resolved.cooldown);
+
+            m_executable.execute(
+                    plugin_name,
+                    entity,
+                    resolved.self_use,
+                    event_type,
+                    targets,
+                    blocks,
+                    resolved.then,
+                    holder
+            );
         }
         return was_cancelled;
     }

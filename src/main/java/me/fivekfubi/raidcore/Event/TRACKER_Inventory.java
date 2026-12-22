@@ -1,5 +1,6 @@
 package me.fivekfubi.raidcore.Event;
 
+import me.fivekfubi.raidcore.Ability.Data.DATA_Ability;
 import me.fivekfubi.raidcore.Holder.HOLDER;
 import me.fivekfubi.raidcore.Config.Data.DATA_Config;
 import me.fivekfubi.raidcore.Item.Data.Action.DATA_Action;
@@ -34,11 +35,12 @@ public class TRACKER_Inventory implements Listener {
 
     public void refresh_passive_materials() {
         Set<Material> materials = EnumSet.noneOf(Material.class);
-        for (Map<String, DATA_Item> items : m_item.item_cache.values()) {
-            for (DATA_Item item_data : items.values()) {
+        for (Map.Entry<String, Map<String, DATA_Item>> items : m_item.item_cache.entrySet()) {
+            for (DATA_Item item_data : items.getValue().values()) {
                 if (item_data == null || item_data.original == null) continue;
                 DATA_Action action_data = item_data.action_data;
-                if (action_data == null || action_data.action_passive == null || action_data.action_passive.isEmpty()) continue;
+                boolean has_passive = action_data != null && action_data.action_passive != null && !action_data.action_passive.isEmpty();
+                if (!has_passive && !m_ability.has_passive(items.getKey(), item_data)) continue;
                 materials.add(item_data.original.getType());
             }
         }
@@ -99,9 +101,8 @@ public class TRACKER_Inventory implements Listener {
         DATA_Item item_data = m_item.get_item_data(plugin_name, file_path);
         if (item_data == null) return false;
         DATA_Action action_data = item_data.action_data;
-        if (action_data == null) return false;
-        Map<String, List<DATA_Action_State>> passive_data = action_data.action_passive;
-        if (passive_data == null || passive_data.isEmpty()) return false;
+        Map<String, List<DATA_Action_State>> passive_data = action_data != null && action_data.action_passive != null ? action_data.action_passive : Map.of();
+        if (passive_data.isEmpty() && !m_ability.has_passive(plugin_name, item_data)) return false;
 
         HOLDER holder = new HOLDER(Map.of(
                 NKEY.item_slot.getKey(),          String.valueOf(slot),
@@ -382,6 +383,11 @@ public class TRACKER_Inventory implements Listener {
                                         "ITEM_PASSIVE", null, null, resolved.then, entry.holder());
                                 condition_memo.clear();
                             }
+                        }
+
+                        DATA_Item item_data = m_item.get_item_data(entry.plugin_name(), entry.file_path());
+                        for (DATA_Ability ability : m_ability.get_item_abilities(entry.plugin_name(), item_data)) {
+                            m_ability.run_passive(ability, player, entry.holder());
                         }
                     }
                 }

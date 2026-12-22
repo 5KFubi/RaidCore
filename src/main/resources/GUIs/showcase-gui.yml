@@ -44,7 +44,7 @@ actions: # Optional | GUI events | Same format as the item actions | Group `acti
             - "*" # Cancel the event | On OPEN the GUI doesn't open, on REFRESH it closes (GUI), or hides the group / item | Use `*` for any
         conditions: # Conditions & actions, don't use "if:" to skip the condition check entirely (always run)
           if:
-            condition: "%player-name% == 'Showcase'" # Change this to block the GUI for the players you want
+            condition: "%player-name% == 'Showcase'" # Change this to block the GUI for the players you want | Permission: "!%player-name%.has-permission('showcase.use')" | Other plugins: "%player_gamemode% == 'CREATIVE'" (needs PlaceholderAPI)
             self-use: true # Use on self or on another target (if applicable)
             cooldown: 100 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
             then:
@@ -223,8 +223,8 @@ groups:
                 cooldown: 600 # Ticks - Cooldowns are applied per-condition, so you can still use the rest
                 then:
                   - "[MESSAGE] <dark_gray>[<red><b>ITEM ACTION</b><dark_gray>] <gray>Hello Notch!"
-              else:
-                variation: "denied" # Optional | Render this variation instead of the item
+                else:
+                  variation: "denied" # Optional | Render this variation instead of the item
 
   showcase-item:
     item-type: "NONE"

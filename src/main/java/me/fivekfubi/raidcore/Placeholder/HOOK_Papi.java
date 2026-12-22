@@ -1,5 +1,6 @@
 package me.fivekfubi.raidcore.Placeholder;
 
+import me.clip.placeholderapi.PlaceholderAPI;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import me.fivekfubi.raidcore.Holder.HOLDER;
 import org.bukkit.OfflinePlayer;
@@ -31,10 +32,14 @@ public class HOOK_Papi extends PlaceholderExpansion {
         return true;
     }
 
+    public static String parse(Player player, String text) {
+        return PlaceholderAPI.setPlaceholders(player, text);
+    }
+
     @Override
     public String onRequest(OfflinePlayer offline_player, String params) {
         String placeholder = "%" + params + "%";
-        if (m_placeholder.find_handler(placeholder) == null) return null;
+        if (m_placeholder.find_native_handler(placeholder) == null) return null;
 
         HOLDER holder = new HOLDER();
         Player player = offline_player != null ? offline_player.getPlayer() : null;

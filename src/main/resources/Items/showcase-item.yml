@@ -24,6 +24,8 @@ item:
     on-break-replacement: "Items/Currency/showcase-item.yml" # Replace the item with this new one when the "attributes.durability" reaches 0
     allow-enchant: false # Allow the item to be used inside an enchanting table
     allow-anvil: false # Allow the item to be used inside an anvil
+  #abilities: # Text list | Optional | Every click and passive of these abilities works on this item
+  #  - "Abilities/showcase-ability.yml"
   actions:
     event:
       # Simple showcase of event actions:
@@ -44,7 +46,7 @@ item:
             transaction: "Transactions/showcase-transaction.yml" # Optional | Charged when the conditions match and it isn't on cooldown | If it fails, the actions below don't run
           conditions: # Conditions & actions, don't use "if:" to skip the condition check entirely (always run)
             if:
-              condition: "%item-slot% == 0 || %item-slot% == 1"
+              condition: "%item-slot% == 0 || %item-slot% == 1" # Operators: == != < <= > >= && || ! ( ) | Permission: %player-name%.has-permission('a.b'|'c.d') (any of them) | Other plugins: %papi_placeholder% (needs PlaceholderAPI)
               self-use: true # Use on self or on another target (if applicable)
               durability-cost: 1 # Durability cost to execute
               cooldown: 100 # Ticks - Cooldowns are applied per-condition, so you can still use the rest

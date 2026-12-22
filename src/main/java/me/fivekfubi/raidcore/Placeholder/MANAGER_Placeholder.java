@@ -1,5 +1,6 @@
 package me.fivekfubi.raidcore.Placeholder;
 
+import me.fivekfubi.raidcore.Ability.Data.DATA_Ability;
 import me.fivekfubi.raidcore.GUI.Data.GUI_Inventory;
 import me.fivekfubi.raidcore.GUI.MANAGER_GUI;
 import me.fivekfubi.raidcore.Holder.HOLDER;
@@ -16,6 +17,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -43,6 +45,8 @@ public class MANAGER_Placeholder {
     public String format_money_suffix = "";
     public String format_money_number = "%.1f";
     public final Map<Double, String> format_money_abbreviations = new TreeMap<>(Collections.reverseOrder());
+
+    public boolean papi_enabled = false;
 
     public DATA_Format list_format = new DATA_Format();
     public DATA_Format map_format = new DATA_Format();
@@ -95,10 +99,27 @@ public class MANAGER_Placeholder {
         map_format = load_format(config.getConfigurationSection("format.map"));
         if (map_format.line == null) map_format.line = "%key%";
 
-        path = "placeholders";
-        ConfigurationSection section = config.getConfigurationSection(path);
+        load_replacements(CORE_NAME);
+        for (String plugin_name : new TreeSet<>(m_config.configs.keySet())){
+            if (!plugin_name.equals(CORE_NAME)) load_replacements(plugin_name);
+        }
+
+        register_default();
+
+        papi_enabled = Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI");
+        if (papi_enabled) {
+            new HOOK_Papi().register();
+        }
+    }
+
+    private void load_replacements(String plugin_name) {
+        DATA_Config config_data = m_config.get_config_data(plugin_name, List.of("placeholders.yml"));
+        if (config_data == null || config_data.config == null) return;
+
+        ConfigurationSection section = config_data.config.getConfigurationSection("placeholders");
         if (section != null){
             for (String p : section.getKeys(false)){
+                if (replacement_data_cache.containsKey("%" + p + "%")) continue;
                 Map<String, DATA_Replacement> replacements = new LinkedHashMap<>();
 
                 ConfigurationSection replacements_section = section.getConfigurationSection(p + ".replacements");
@@ -119,12 +140,6 @@ public class MANAGER_Placeholder {
                     format_data_cache.put("%" + p + "%", load_format(format_section));
                 }
             }
-        }
-
-        register_default();
-
-        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            new HOOK_Papi().register();
         }
     }
 
@@ -189,6 +204,10 @@ public class MANAGER_Placeholder {
         }
 
         return format_money_prefix + String.format("%.0f", amount) + format_money_suffix;
+    }
+
+    public String raw_money(double money) {
+        return BigDecimal.valueOf(money).stripTrailingZeros().toPlainString();
     }
 
     public String format_time(long milliseconds, boolean in_ticks, boolean show_milliseconds) {
@@ -290,6 +309,18 @@ public class MANAGER_Placeholder {
     }
 
     public HANDLER_Placeholder find_handler(String placeholder) {
+        HANDLER_Placeholder native_handler = find_native_handler(placeholder);
+        if (native_handler != null) return native_handler;
+        if (!papi_enabled || placeholder.indexOf('_') == -1) return null;
+
+        return holder -> {
+            Player player = holder != null ? holder.get(NKEY.player.getKey(), Player.class, null) : null;
+            String parsed = HOOK_Papi.parse(player, placeholder);
+            return parsed.equals(placeholder) ? null : parsed;
+        };
+    }
+
+    public HANDLER_Placeholder find_native_handler(String placeholder) {
         HANDLER_Placeholder exact = PLACEHOLDER_HANDLERS.get(placeholder);
         if (exact != null) return apply_hooks(placeholder, exact);
         if (placeholder.length() < 3) return null;
@@ -342,6 +373,13 @@ public class MANAGER_Placeholder {
         register_placeholder("%player-balance-money%", (holder) -> {
             Player player = holder.get(NKEY.player.getKey(), Player.class, null);
             return player != null
+                    ? m_placeholder.raw_money(m_economy.get_balance(player))
+                    : m_placeholder.raw_money(0);
+        });
+
+        register_placeholder("%player-balance-money-formatted%", (holder) -> {
+            Player player = holder.get(NKEY.player.getKey(), Player.class, null);
+            return player != null
                     ? m_placeholder.format_money(m_economy.get_balance(player))
                     : m_placeholder.format_money(0);
         });
@@ -373,6 +411,22 @@ public class MANAGER_Placeholder {
         });
 
         register_placeholder("%target-balance-money%", (holder) -> {
+            Entity target = holder.get(NKEY.target.getKey(), Entity.class, null);
+            if (target == null){
+                Set<Entity> targets = holder.get(NKEY.targets.getKey(), Set.class, null);
+                if (targets != null && !targets.isEmpty()){
+                    target = targets.iterator().next();
+                }
+            }
+
+            if (target instanceof Player player){
+                return m_placeholder.raw_money(m_economy.get_balance(player));
+            }else{
+                return null;
+            }
+        });
+
+        register_placeholder("%target-balance-money-formatted%", (holder) -> {
             Entity target = holder.get(NKEY.target.getKey(), Entity.class, null);
             if (target == null){
                 Set<Entity> targets = holder.get(NKEY.targets.getKey(), Set.class, null);
@@ -431,7 +485,10 @@ public class MANAGER_Placeholder {
             Deque<GUI_Inventory> history = m_gui.gui_history.get(player);
             if (history == null || history.isEmpty()) return "null";
 
-            return history.peek().gui_data.placeholder_name;
+            GUI_Inventory previous = history.peek();
+            String name = previous.gui_data.placeholder_name;
+            if (name == null || previous.holder_data == null) return name;
+            return m_placeholder.replace_placeholders_string(name, previous.holder_data);
         });
 
         //hook_placeholder("%previous-gui-name%", (holder, result) -> {
@@ -475,6 +532,16 @@ public class MANAGER_Placeholder {
             return m_variable.get_variable(player != null ? player.getUniqueId().toString() : null, key);
         });
         register_prefix_placeholder("gvar-", (key, holder) -> m_variable.get_variable(MANAGER_Variable.GLOBAL_OWNER, key));
+        register_prefix_placeholder("stats-", (key, holder) -> m_stat.get_placeholder(key, holder.get(NKEY.player.getKey(), Player.class, null)));
+        register_placeholder("%ability-name%", (holder) -> {
+            DATA_Ability ability = holder.get(NKEY.ability.getKey(), DATA_Ability.class, null);
+            return ability != null ? ability.name : "null";
+        });
+        register_placeholder("%ability-unlocked%", (holder) -> {
+            Player player = holder.get(NKEY.player.getKey(), Player.class, null);
+            DATA_Ability ability = holder.get(NKEY.ability.getKey(), DATA_Ability.class, null);
+            return String.valueOf(player != null && m_ability.is_unlocked(player.getUniqueId(), ability));
+        });
         register_prefix_placeholder("music-", (key, holder) -> holder.get("music-" + key, Object.class, null));
 
         register_placeholder("%admin-gui-id%", (holder) -> String.valueOf(holder.get(NKEY.admin_gui_id.getKey(), Object.class, "null")));
@@ -861,72 +928,4 @@ public class MANAGER_Placeholder {
         }
         return List.of(value.toString());
     }
-
-    public final Set<String> CONDITION_PLACEHOLDERS = new HashSet<>(List.of(
-            "%random-value%",
-            "%player-name%",
-            "%player-uuid%",
-            "%player-balance-money%",
-            "%item-slot%",
-            "%item-slot-category%"
-    ));
-
-    public String replace_condition_placeholders(String text, HOLDER holder) {
-        if (text == null) return null;
-        if (text.indexOf('%') == -1) return text;
-
-        Player player = holder != null ? holder.get(NKEY.player.getKey(), Player.class, null) : null;
-
-        String result = text;
-        for (String placeholder : CONDITION_PLACEHOLDERS) {
-            if (!result.contains(placeholder)) continue;
-
-            String value = null;
-            boolean number = false;
-            switch (placeholder) {
-                case "%random-value%" -> {
-                    value = String.valueOf(Math.random());
-                    number = true;
-                }
-                case "%player-name%" -> {
-                    value = player != null ? player.getName() : null;
-                }
-                case "%player-uuid%" -> {
-                    value = player != null ? player.getUniqueId().toString() : null;
-                }
-                case "%player-balance-money%" -> {
-                    value = m_placeholder.format_money(m_economy.get_balance(player));
-                }
-                case "%item-slot%" -> {
-                    if (holder != null && holder.contains(NKEY.item_slot.getKey())) {
-                        value = (String) holder.get(NKEY.item_slot.getKey(), Object.class, null);
-                    } else if (player != null) {
-                        value = String.valueOf(player.getInventory().getHeldItemSlot());
-                    }
-                    number = true;
-                }
-                case "%item-slot-category%" -> {
-                    if (holder != null && holder.contains(NKEY.item_slot_category.getKey())) {
-                        value = (String) holder.get(NKEY.item_slot_category.getKey(), Object.class, null);
-                    }
-                }
-            }
-
-            if (value != null) {
-                result = result.replace(placeholder, format_condition(value, number));
-            }
-        }
-
-        return result;
-    }
-
-    public String format_condition(String value, boolean number){
-        if (!number){
-            return "\"" + value + "\"";
-        }else{
-            return value;
-        }
-    }
-
-
 }

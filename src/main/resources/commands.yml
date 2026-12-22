@@ -182,7 +182,7 @@ commands:
           click-empty:
             - "<dark_gray>[<gold><b>RC</b><dark_gray>] - <gray>No click actions."
       give:
-        permission: "baseraiders.base.admin.use.give"
+        permission: "raidcore.admin.use.give"
         description:
           - "Base give command."
         # Uncomment to also register this sub command as its own command (restart required)

@@ -9,13 +9,16 @@ import me.fivekfubi.raidcore.Holder.HOLDER;
 import me.fivekfubi.raidcore.Message.MANAGER_Message;
 import me.fivekfubi.raidcore.Music.Data.DATA_Music;
 import me.fivekfubi.raidcore.Music.MANAGER_Music;
+import me.fivekfubi.raidcore.Stat.MANAGER_Stat;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.sound.Sound;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -110,6 +113,13 @@ public class MANAGER_Executable {
     };
     public final DATA_Executable_slot[] SLOTS_hologram_remove = {
             positional_slot("id", ANY)
+    };
+
+    public final DATA_Executable_slot[] SLOTS_run_on = {
+            keyed_slot("radius"),
+            keyed_slot("max"),
+            keyed_slot("type"),
+            keyed_slot("self")
     };
 
     public void execute(
@@ -984,6 +994,106 @@ public class MANAGER_Executable {
             }
             return true;
         });
+
+        register_special_tag("ability-use", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof LivingEntity living && executable_parts.length > 1) {
+                String ref = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
+                String id = executable_parts.length > 2 ? m_placeholder.replace_placeholders_string(executable_parts[2], holder) : null;
+                run_sync(() -> m_ability.use(plugin_name, living, ref, id, event_type, targets, blocks, holder));
+            }
+            return true;
+        });
+
+        register_special_tag("stat-add", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof Player player && executable_parts.length > 2) {
+                String pool_id = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
+                double amount = m_stat.resolve_amount(join_parts(executable_parts, 2), holder);
+                run_sync(() -> {
+                    if (amount > 0 && pool_id.equals(MANAGER_Stat.POOL_HEALTH)) {
+                        m_stat.heal(player, amount);
+                    } else {
+                        m_stat.add_current(player, pool_id, amount);
+                    }
+                });
+            }
+            return true;
+        });
+
+        register_special_tag("damage", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            if (target instanceof LivingEntity living && executable_parts.length > 2) {
+                String type_id = m_placeholder.replace_placeholders_string(executable_parts[1], holder);
+                double amount = m_stat.resolve_amount(join_parts(executable_parts, 2), holder);
+                Bukkit.getScheduler().runTask(CORE, () -> m_stat.deal_damage(sender, living, type_id, amount));
+            }
+            return true;
+        });
+
+        register_special_tag("run-on", (
+                plugin_name, executable_parts, split, tag, chance_string, flag,
+                to_execute, chance, sender, target, self_use, event_type, targets, blocks, executables, holder
+        ) -> {
+            int line_start = to_execute.indexOf('[');
+            if (line_start == -1) return true;
+
+            String line = to_execute.substring(line_start);
+            HOLDER h = holder != null ? holder : new HOLDER();
+            DATA_Executable_args args = DATA_Executable_args.parse(to_execute.substring(executable_parts[0].length(), line_start), false, SLOTS_run_on);
+
+            double radius = args.get_double("radius", 5, h);
+            int max = args.get_int("max", 0, h);
+            String type = args.get_string("type", "mobs", h);
+            boolean self = args.get_boolean("self", false, h);
+            Bukkit.getScheduler().runTask(CORE, () -> {
+                for (LivingEntity found : find_targets(target, sender, radius, max, type, self)) {
+                    HOLDER target_holder = h.clone();
+                    target_holder.set(NKEY.target.getKey(), found);
+                    execute(plugin_name, sender, false, event_type, Set.of(found), blocks, List.of(line), target_holder);
+                }
+            });
+            return true;
+        });
+    }
+
+    private void run_sync(Runnable runnable) {
+        if (Bukkit.isPrimaryThread()) {
+            runnable.run();
+        } else {
+            Bukkit.getScheduler().runTask(CORE, runnable);
+        }
+    }
+
+    private String join_parts(String[] parts, int start) {
+        return String.join(" ", Arrays.copyOfRange(parts, start, parts.length));
+    }
+
+    public List<LivingEntity> find_targets(Entity center, LivingEntity sender, double radius, int max, String type, boolean self) {
+        Set<String> types = new HashSet<>(List.of(type.toLowerCase(Locale.ROOT).split(",")));
+        Location location = center.getLocation();
+
+        List<LivingEntity> found = new ArrayList<>();
+        for (LivingEntity living : location.getNearbyLivingEntities(radius)) {
+            if (living.isDead() || living instanceof ArmorStand) continue;
+            if (living == sender && !self) continue;
+            if (living instanceof Player player && player.getGameMode() == GameMode.SPECTATOR) continue;
+
+            boolean matches = types.contains("all")
+                    || types.contains(living instanceof Player ? "players" : "mobs")
+                    || types.contains(living.getType().getKey().getKey())
+                    || living == sender;
+            if (matches && living.getLocation().distanceSquared(location) <= radius * radius) found.add(living);
+        }
+
+        found.sort(Comparator.comparingDouble(living -> living.getLocation().distanceSquared(location)));
+        return max > 0 && found.size() > max ? new ArrayList<>(found.subList(0, max)) : found;
     }
     public interface HANDLER_Executable {
         boolean handle(

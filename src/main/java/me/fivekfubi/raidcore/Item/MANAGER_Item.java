@@ -255,6 +255,7 @@ public class MANAGER_Item {
         if (actions_section != null){
             item_data.action_data = get_action_data(plugin_name, actions_section, file_path);
         }
+        item_data.abilities = section.getStringList("abilities");
 
         return item_data;
     }

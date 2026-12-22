@@ -1474,6 +1474,7 @@ public class MANAGER_GUI implements Listener {
                                 hide_group(player, g_inventory, group_id, g_group, empty_stack);
                                 continue;
                             }
+                            g_inventory.hidden_conditions.remove("group|" + group_id);
 
                             Map<Integer, GUI_Page> pages = g_group.pages;
                             int requested_page = player_pages.getOrDefault(group_id, 1);
@@ -1690,7 +1691,7 @@ public class MANAGER_GUI implements Listener {
                     && (state.cancel_events.contains("*") || state.cancel_events.contains(action_string))) {
                 cancelled = true;
             }
-            if (resolved.variation != null) variation = resolved.variation;
+            if (resolved.variation != null) variation = m_placeholder.replace_placeholders_string(resolved.variation, holder);
 
             // [COOLDOWN] ----------------------------------------------------------------------------------------------
             boolean on_cooldown = m_cooldown.on_cooldown(plugin_name, player_uuid, resolved);

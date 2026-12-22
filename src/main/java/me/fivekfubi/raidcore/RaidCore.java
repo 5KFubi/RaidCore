@@ -1,5 +1,6 @@
 package me.fivekfubi.raidcore;
 
+import me.fivekfubi.raidcore.Ability.MANAGER_Ability;
 import me.fivekfubi.raidcore.Command.MANAGER_Command;
 import me.fivekfubi.raidcore.Config.MANAGER_Config;
 import me.fivekfubi.raidcore.Cooldown.MANAGER_Cooldown;
@@ -29,6 +30,7 @@ import me.fivekfubi.raidcore.Particle.MANAGER_Particle;
 import me.fivekfubi.raidcore.Placeholder.MANAGER_Placeholder;
 import me.fivekfubi.raidcore.Recipe.MANAGER_Recipe;
 import me.fivekfubi.raidcore.Scheduler.MANAGER_Scheduler;
+import me.fivekfubi.raidcore.Stat.MANAGER_Stat;
 import me.fivekfubi.raidcore.Team.MANAGER_Team;
 import me.fivekfubi.raidcore.Transaction.MANAGER_Transaction;
 import me.fivekfubi.raidcore.Variable.MANAGER_Variable;
@@ -86,6 +88,8 @@ public final class RaidCore extends JavaPlugin {
     public static MANAGER_Hologram m_hologram = new MANAGER_Hologram();
     public static MANAGER_Eval m_eval = new MANAGER_Eval();
     public static MANAGER_Recipe m_recipe = new MANAGER_Recipe();
+    public static MANAGER_Stat m_stat = new MANAGER_Stat();
+    public static MANAGER_Ability m_ability = new MANAGER_Ability();
     public static MANAGER_Itemsadder m_itemsadder = null;
     //
     public final Map<String, JavaPlugin> registered_plugins = new HashMap<>();
@@ -96,7 +100,8 @@ public final class RaidCore extends JavaPlugin {
             m_dialogue,
             t_inventory,
             m_input,
-            m_entity
+            m_entity,
+            m_stat
     ));
 
     @Override
@@ -183,6 +188,7 @@ public final class RaidCore extends JavaPlugin {
         for (JavaPlugin plugin : m_web.registered_sites.keySet()) m_web.stop_all(plugin);
         m_hologram.stop_all();
 
+        m_stat.clear_all();
         m_gui.release_all_slots();
         m_storage.save_all_open();
         m_database.update_databases();
@@ -206,11 +212,13 @@ public final class RaidCore extends JavaPlugin {
         if (!loaded) m_currency.register_default();
         m_transaction.load();
         m_entity.load();
+        m_stat.load();
         //
         if (!loaded) m_command.register_default();
         m_command.load();
         //
         m_item.load();
+        m_ability.load();
         m_discount.load();
         m_economy.load();
         m_gui_loader.load_all();
