@@ -1,0 +1,123 @@
+# ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+# ║                                                       STATS                                                      ║
+# ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+#
+# Only players that got stats from a plugin use this file (e.g. DungeonRaiders classes)
+#
+# Formula variables
+#
+#   <stat>  | Value of any stat, written with `_` instead of `-` (e.g. `crit-chance` -> `crit_chance`) | 0 if the player doesn't have it
+#   damage  | Damage at that step                              | Only in `damage-types`
+#   max     | Max value of the pool                            | Only in `regen`, `respawn` and `healing`
+#   current | Current value of the pool                        | Only in `regen`
+#   amount  | Health that would be healed                      | Only in `healing`
+#   ticks   | Cooldown written in the ability file             | Only in `abilities.cooldown`
+#
+#   Functions: MIN(a, b) MAX(a, b) POW(a, b) ROUND(a) FLOOR(a) CEIL(a) ABS(a) SQRT(a) RANDOM()
+#
+# Placeholders
+#
+#   %stats-<stat>%         | Value of a stat
+#   %stats-<pool>-current% | Current value of a pool
+#   %stats-<pool>-max%     | Max value of a pool
+#
+
+settings:
+  update-interval: 20 # Ticks | How often pools regenerate and the action bar updates | LOW PERFORMANCE IMPACT
+  hurt-ticks: 10 # Ticks | Can't take damage for X ticks after being damaged
+  action-bar:
+    enable: true # true / false
+    format: "<red>❤ %stats-health-current%/%stats-health-max% <gray>| <aqua>✦ %stats-mana-current%/%stats-mana-max% <gray>| <green>✦ %stats-shield-current%/%stats-shield-max%"
+    pause: 40 # Ticks | Hidden for X ticks after an `[ACTIONBAR]` message, so the message can be read
+
+pools: # Stats that can be used up and regenerate | `health` is required, add as many others as you want
+  health:
+    default: 20 # Number | Used when the max is 0 or lower
+    max: "health"
+    regen: "health_regen" # Gained every update
+    regen-cooldown: "health_regen_cooldown" # Ticks | No regen for X ticks after losing some
+    respawn: "max" # Value after respawning
+  mana:
+    max: "mana + intelligence"
+    regen: "max * 0.02 + mana_regen"
+    regen-cooldown: "mana_regen_cooldown"
+    respawn: "0"
+  shield:
+    absorb: true # true / false | Takes damage before health does
+    max: "shield"
+    regen: "max * 0.02 + shield_regen"
+    regen-cooldown: "shield_regen_cooldown"
+    respawn: "0"
+
+damage-types: # Add as many as you want | Used by `[SPECIAL] damage <type> <amount>` | Every formula is optional
+  physical:
+    causes: # Minecraft damage causes that use this type | Causes that aren't in any type ignore every formula
+      - "ENTITY_ATTACK"
+      - "ENTITY_SWEEP_ATTACK"
+    source: "player_attack" # Minecraft damage type used by the `damage` special tag
+    dealt: "(5 + damage) * (1 + strength / 100)" # Attacker's stats
+    crit:
+      chance: "MIN(crit_chance, 100)" # Attacker's stats | 0 - 100
+      damage: "damage * (1 + crit_damage / 100)" # Attacker's stats
+      actions: # Runs for the attacker
+        - "[SOUND] entity.player.attack.crit 1 1"
+    dodge:
+      chance: "MIN(dodge, 100)" # Victim's stats | 0 - 100
+      actions: # Runs for the victim
+        - "[ACTIONBAR] <gray>Dodged!"
+    taken: "damage * (1 - armor / (armor + 100))" # Victim's stats
+    heal: "damage * (lifesteal + omnivamp) / 100" # Attacker's stats | Health the attacker gets
+    reflect: "damage * thorns / 100" # Victim's stats | Damage the attacker gets
+  projectile:
+    causes:
+      - "PROJECTILE"
+    source: "player_attack"
+    dealt: "(5 + damage) * (1 + strength / 100)"
+    crit:
+      chance: "MIN(crit_chance, 100)"
+      damage: "damage * (1 + crit_damage / 100)"
+      actions:
+        - "[SOUND] entity.player.attack.crit 1 1"
+    dodge:
+      chance: "MIN(dodge, 100)"
+      actions:
+        - "[ACTIONBAR] <gray>Dodged!"
+    taken: "damage * (1 - armor / (armor + 100))"
+    heal: "damage * omnivamp / 100"
+    reflect: "damage * thorns / 100"
+  magic:
+    causes:
+      - "MAGIC"
+    source: "indirect_magic"
+    dealt: "damage * (1 + intelligence / 100) * (1 + magic_power / 100)"
+    crit:
+      chance: "MIN(magic_crit_chance, 100)"
+      damage: "damage * (1 + magic_crit_damage / 100)"
+      actions:
+        - "[SOUND] entity.player.attack.crit 1 1.5"
+    taken: "damage * (1 - magic_resist / (magic_resist + 100))"
+    heal: "damage * omnivamp / 100"
+  environment:
+    causes:
+      - "FALL"
+      - "CONTACT"
+      - "BLOCK_EXPLOSION"
+      - "ENTITY_EXPLOSION"
+    source: "generic"
+    taken: "damage * (1 - armor / (armor + 100))"
+
+healing:
+  reasons: # Minecraft heal reasons that heal players with stats | Natural regeneration is replaced by the regen of the health pool
+    - "MAGIC"
+    - "MAGIC_REGEN"
+  vanilla: "amount * (1 + heal_power / 100)" # Used by the reasons above | `amount` is scaled to the player's max health
+  actions: "amount * (1 + heal_power / 100)" # Used by `[SPECIAL] stat-add health <amount>`
+
+abilities:
+  cooldown: "ticks / (1 + haste / 100)" # Ticks
+
+attributes: # Minecraft attributes changed by stats
+  movement_speed:
+    operation: "ADD_SCALAR" # ADD_NUMBER | ADD_SCALAR | MULTIPLY_SCALAR_1
+    amount: "speed / 100"

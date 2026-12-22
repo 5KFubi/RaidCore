@@ -1,0 +1,74 @@
+
+# How to use an ability
+#
+#   In an item file  | item:
+#                    |   abilities:
+#                    |     - "Abilities/showcase-ability.yml" # Every action below works while using the item
+#
+#   In any action    | "[SPECIAL] ability-use Abilities/showcase-ability.yml slam" # Runs the actions with the ID `slam`
+#                    | "[SPECIAL] ability-use Abilities/showcase-ability.yml" # Runs everything inside `event`
+#
+#   Abilities of another plugin: "PluginName:Abilities/file.yml"
+#
+# Special tags made for abilities (they work in any action)
+#
+#   damage <type> <amount>              | Damage types are in stats.yml | Uses the stats of the attacker and the target
+#   stat-add <pool> <amount>            | Pools are in stats.yml | Use a negative amount to take
+#   run-on radius=5 max=3 <action>      | Runs the action on every nearby target
+#     radius=<blocks>
+#     max=<number>                      | Closest targets first | 0 = no limit
+#     type=<mobs/players/all/zombie,...>
+#     self=<true/false>                 | Include the user
+#
+# Placeholders: %ability-name% | %ability-unlocked%
+#
+
+display:
+  name: "<gold>Showcase Ability"
+
+actions:
+  event: # Same format as Items/showcase-item.yml
+    SNEAK_LEFT_CLICK: # Event type
+      slam: # ID (can be anything)
+        settings:
+          cancel-event:
+            - "*" # Cancel the event no matter the source it came from (block_dig, attack, etc.), use `*` for any
+        conditions:
+          if:
+            condition: "%ability-unlocked% == 'true' && %stats-mana-current% >= 20" # `ability-unlocked` is true when a plugin gave the ability to the player (e.g. DungeonRaiders classes)
+            self-use: true
+            cooldown: 100 # Ticks | Lowered by the formula in stats.yml
+            then:
+              - "[SPECIAL] stat-add mana -20"
+              - "[SPECIAL] run-on radius=4 max=5 [SPECIAL] damage physical 40"
+              - "[SPECIAL] run-on radius=4 max=5 [EFFECT] SLOWNESS 3 1"
+              - "[SOUND] item.shield.block 1 0.8"
+            on-cooldown:
+              then:
+                - "[ACTIONBAR] <red>%ability-name% <red>is on cooldown!"
+            else:
+              then:
+                - "[ACTIONBAR] <red>You can't use this right now!"
+    SNEAK_RIGHT_CLICK:
+      heal:
+        settings:
+          cancel-event:
+            - "*"
+        conditions:
+          if:
+            condition: "%ability-unlocked% == 'true' && %stats-mana-current% >= 30"
+            self-use: true
+            cooldown: 200
+            then:
+              - "[SPECIAL] stat-add mana -30"
+              - "[SPECIAL] run-on radius=6 type=players self=true [SPECIAL] stat-add health 20 + %stats-intelligence%"
+
+  passive: # Runs while the item is in the inventory, use %item-slot% / %item-slot-category% to limit it
+    shield-regen:
+      conditions:
+        if:
+          condition: "%ability-unlocked% == 'true' && %stats-shield-current% < %stats-shield-max%"
+          self-use: true
+          cooldown: 40
+          then:
+            - "[SPECIAL] stat-add shield 2"
